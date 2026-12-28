@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0d14">
+<meta name="description" content="Work the controls of your ship, send trouble to your rival, and outlast them.">
+<title>Overload</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Overload">
+<meta property="og:title" content="Overload"><meta property="og:description" content="Work the controls of your ship, send trouble to your rival, and outlast them."><meta property="og:image" content="https://tomvinograd.github.io/overload/icon-512.png">
+<style>/*CSS*/</style>
+</head>
+<body data-screen="menu">
+<canvas id="view" aria-label="Ship cockpit"></canvas>
+<div id="fog"></div><div id="flash"></div><svg id="cracks" aria-hidden="true"></svg>
+<div id="hud">
+  <div id="cards"></div>
+  <div id="rivals"></div>
+  <div id="clock">0:00</div>
+</div>
+<div id="note" role="status"></div>
+<div id="count"></div>
+<button id="mute" class="round" aria-label="Sound"></button>
+
+<main id="menu" class="sheet">
+  <h1>Overload</h1>
+  <p class="lead">Do every task on your console before its timer runs out. Miss one and you're out. The last pilot flying wins.</p>
+  <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false" dir="auto"></label>
+  <button id="create" class="big">Open a room</button>
+  <form id="joinform"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Room number" aria-label="Room number" autocomplete="off"><button>Join</button></form>
+  <div class="solo"><span>Play the computer</span><div><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div></div>
+  <button id="install" hidden>Install the game</button>
+  <p id="installhelp" class="lead"></p>
+  <ul class="legend"><li><i class="k normal"></i>Must be done in time</li><li><i class="k gold"></i>Optional: do it to attack your rival</li><li><i class="k attack"></i>Sent by your rival</li></ul>
+</main>
+
+<main id="lobby" class="sheet">
+  <p class="lead">Room number</p>
+  <div id="roomcode"></div>
+  <button id="share">Invite a friend</button>
+  <ol id="players"></ol>
+  <p id="lobbynote" class="lead"></p>
+  <button id="start" class="big">Start</button>
+  <button id="leave" class="quiet">Leave the room</button>
+</main>
+
+<main id="result" class="sheet">
+  <h1 id="verdict"></h1>
+  <p id="why" class="lead"></p>
+  <ol id="ranks"></ol>
+  <dl><div><dt>Tasks done</dt><dd id="s-done"></dd></div><div><dt>Attacks sent</dt><dd id="s-sent"></dd></div><div><dt>Best time</dt><dd id="s-best"></dd></div></dl>
+  <button id="again" class="big">Play again</button>
+  <p id="wait" class="lead"></p>
+  <button id="home" class="quiet">Main menu</button>
+</main>
+<script type="module">/*JS*/</script>
+</body>
+</html>

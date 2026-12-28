@@ -1,0 +1,17 @@
+{
+  "name": "overload",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/engine.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/karantina": "^5",
+    "@fontsource/rubik": "^5",
+    "esbuild": "*",
+    "puppeteer-core": "*",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}

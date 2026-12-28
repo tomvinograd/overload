@@ -1,0 +1,10 @@
+import { open, wait } from './lib.mjs';
+const S = { desk: [1440, 810], land: [800, 360, 1], port: [393, 851, 1] }, only = process.argv[2];
+const t = await open([S[only]]), p = t.pages[0], shot = n => p.screenshot({ path: `tests/out/${only}-${n}.png` });
+await wait(500); await shot('menu'); await p.click('[data-level=normal]'); await wait(3600);
+await p.evaluate(() => { const e = overload.engine; e.nextSpawn = e.nextGold = 1e9; e.tasks.slice().forEach(k => e.drop(k)); e.make('knob', 'normal'); e.make('switches', 'normal'); e.make('rocks', 'attack', { attack: 'rocks', from: 'Dana' }); e.make('seq', 'gold', { attack: 'wheel' }); });
+await wait(1300); await shot('play');
+console.log(only, 'fps ratio', await p.evaluate(() => [Math.round(1 / overload.view.avg), overload.view.ratio].join()));
+await p.evaluate(() => { const e = overload.engine; e.make('button', 'normal'); e.make('plug', 'normal'); e.attacked('wheel', 'Dana'); e.tasks[0].left = 2; }); await wait(700); await shot('busy');
+await p.evaluate(() => { const e = overload.engine; e.tasks[0].left = 9; e.fx.fog = 0.01; e.attacked('knob', 'Dana'); e.attacked('seq', 'Dana'); }); await wait(1300); await shot('dark'); await p.evaluate(() => { overload.engine.tasks[0].left = 0.01; }); await wait(250); await shot('dead'); await wait(2200); await shot('lost');
+console.log('errors', t.errors); await t.close();

@@ -1,0 +1,11 @@
+# Overload
+
+Play or install: https://tomvinograd.github.io/overload/
+
+A fast online game for 2 to 4 pilots (or one against the computer). You sit in the cockpit of a ship; every task on the console has a timer, and missing one puts you out. Gold tasks are optional: finishing one sends trouble to a rival. The last pilot flying wins.
+
+- `docs/index.html` is the whole game in one file. It also runs when opened from disk.
+- `src/engine.js` rules and pace, `src/cockpit.js` 3D view and controls, `src/net.js` rooms, `src/main.js` screens, `src/audio.js` sound.
+- Rooms use free public MQTT relays (EMQX, HiveMQ); messages are encrypted with a key made from the room number. `?relay=wss://...` uses another relay.
+- `docs/` is the site (GitHub Pages) and an installable web app; `src/sw.js` keeps it on the device. `tools/icons.mjs` draws the icon.
+- Build: `npm install`, `npm run build`. Tests: `npm test`, `node tests/play.mjs mouse|touch|land`, `node tests/duel.mjs [three|real]`, `node tests/looks.mjs desk|land|port`. Run at most two or three browser tests at a time; more slows the pages and fails them.
