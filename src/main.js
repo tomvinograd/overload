@@ -3,7 +3,9 @@ import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
 
-const $ = id => document.getElementById(id), body = document.body, PAPER = '#fff3d6', GOLD = '#ffc21a', HOT = '#ff3d8b', RED = '#ff3a1e';
+const $ = id => document.getElementById(id), body = document.body, PAPER = '#fff3d6', GOLD = '#ffc21a';
+// Two colors, two meanings. MUST: a miss costs a life, also when a rival sent it. BONUS: optional, and doing it sends an attack.
+const MUST = '#ff3420', BONUS = '#2fc4ff';
 const store = { get(k) { try { return localStorage['ov' + k]; } catch { return null; } }, set(k, v) { try { localStorage['ov' + k] = v; } catch { /* storage blocked */ } } };
 const time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -47,14 +49,14 @@ const NAME = { knob: 'Power', throttle: 'Thrust', slider: 'Radio', switches: 'Sw
 const HOW = { knob: 'turn to', throttle: 'push to', slider: 'slide to', switches: 'set to', seq: 'press in order', wheel: 'spin', mash: 'hit', hold: 'hold down', plug: 'plug into', rocks: 'shoot', fix: 'attach the' };
 const VERB = { knob: 'Turn power to', throttle: 'Push thrust to', slider: 'Slide radio to', switches: 'Set switches', seq: 'Press colors', wheel: 'Spin the valve', mash: 'Hit the pump', hold: 'Hold the pump', plug: 'Plug cable into', rocks: 'Shoot asteroids', fix: 'Attach the' };
 function addCard(k) {
-  const c = el('div', `card ${k.source}`), s = el('small', '', NAME[k.kind]), w = el('div', 'want'), bar = el('div', 'bar'), i = el('i');
-  s.append(el('em', '', k.source === 'gold' ? '→ ' + ATTACKS[k.attack].name : HOW[k.kind]));
+  const c = el('div', `card ${k.source === 'gold' ? 'bonus' : 'must'}`), s = el('small', '', NAME[k.kind]), w = el('div', 'want'), bar = el('div', 'bar'), i = el('i');
+  s.append(el('em', '', k.source === 'gold' ? '+ attack' : HOW[k.kind]));
   if (k.kind === 'switches') { const g = el('div', 'sw'); for (let n = 0; n < 4; n++) g.append(el('i', k.want >> n & 1 ? 'on' : '')); w.append(g); }
   else if (k.kind === 'seq') { w.classList.add('dots'); if (k.want.length > 3) c.classList.add('busy'); for (const q of k.want) { const d = el('span', 'dot', SEQ[q].mark); d.style.background = SEQ[q].css; w.append(d); } }
   else if (k.kind === 'fix') { w.classList.add('word'); w.textContent = PARTS[k.control]; }
   else if (k.kind === 'plug') w.textContent = SOCKETS[k.want];
   else if (typeof k.want === 'number') w.textContent = k.want;
-  bar.append(i); c.append(s, w, bar); $('cards').append(c); cards.set(k, { c, w, i }); room4rocks();
+  bar.append(i); c.append(el('span', 'sign'), s, w, bar); $('cards').append(c); cards.set(k, { c, w, i }); room4rocks();
 }
 function dropCard(k, how) { const q = cards.get(k); if (!q) return; cards.delete(k); q.c.classList.add(how); setTimeout(() => { q.c.remove(); room4rocks(); }, how === 'ok' ? 260 : 230); }
 function paintCards() {
@@ -66,7 +68,7 @@ function paintCards() {
     if (k.kind === 'hold') { t = Math.max(0, k.want - k.prog).toFixed(1) + 's'; q.w.classList.add('sm'); }
     if (t !== null && t !== q.t) q.w.textContent = q.t = t;
     if (k.kind === 'seq' && q.t !== k.prog) { q.t = k.prog; [...q.w.children].forEach((d, n) => d.classList.toggle('hit', n < k.prog)); }
-    view.ring(k.control, k.source === 'gold' ? GOLD : late ? (performance.now() % 260 < 130 ? RED : '#5a130a') : k.source === 'attack' ? HOT : PAPER);
+    view.ring(k.control, k.source === 'gold' ? BONUS : late && performance.now() % 260 < 130 ? '#ffffff' : MUST);
   }
 }
 
@@ -91,7 +93,7 @@ function event(type, k) {
   if (type === 'fxend') { delete view.fx[k]; if (k === 'fog') $('fog').className = ''; if (k === 'glitch') body.classList.remove('glitch'); }
   if (type === 'task' || type === 'chosen') paintTip();
   if (type === 'chosen') for (const c in view.rings) view.ring(c);
-  if (type === 'slip') { sfx.wrong(); buzz([60, 40, 60]); flash(RED, 0.35); note('Too late', 'bad'); }
+  if (type === 'slip') { sfx.wrong(); buzz([60, 40, 60]); flash(MUST, 0.35); note('Too late', 'bad'); }
   if (type === 'learned') { const q = round; view.release(); view.live = false; setTimeout(() => round === q && report(), 800); }
   if (type === 'rest') startRest();
   if (type === 'hurt') hurt();
@@ -117,7 +119,7 @@ function option(svg, name, text, act) { const b = el('button', 'option'); b.inne
 function paintPick() {
   const { hard, pick } = round, box = $('picks'), step = pick ? 3 : hard ? 2 : 1; round.stepAt = performance.now();
   $('resttitle').textContent = ['How hard?', 'Your attack', 'Ready'][step - 1];
-  $('restwhy').textContent = ['You get optional tasks next round. Each one you finish attacks a rival.', 'Pick what hits a rival each time you finish an optional task.', ''][step - 1];
+  $('restwhy').textContent = ['Blue tasks come next round. Each one you finish attacks a rival. Skipping them costs nothing.', 'Pick what hits a rival each time you finish a blue task.', ''][step - 1];
   if (step === 1) box.replaceChildren(...LEVEL_NAMES.map((n, i) => { const b = option(bars(i + 1), n + ' tasks', POWER[i], () => chooseLevel(i + 1)); b.dataset.hard = i + 1; return b; }));
   if (step === 2) box.replaceChildren(...Object.keys(ATTACKS).filter(k => ATTACKS[k].level === hard).map(k => { const b = option(icon(k), ATTACKS[k].name, ATTACKS[k].hint, () => choose(k)); b.dataset.pick = k; return b; }));
   if (step === 3) { const d = el('div', 'picked'); d.innerHTML = icon(pick); d.append(el('b', '', ATTACKS[pick].name), el('span', '', LEVEL_NAMES[hard - 1] + ' tasks')); box.replaceChildren(d); }
@@ -177,12 +179,12 @@ function hit(kind, from) {
   sfx.incoming(); buzz([40, 40, 80]); note(ATTACKS[kind].name + '!', 'bad');
   view.launch(from.id, true);
   // By the clock, not by the animation: a hidden tab draws nothing.
-  setTimeout(() => { if (engine !== e || e.dead || round.over) return; if (!e.resting) { view.shake = 1; flash(HOT, 0.45); } e.attacked(kind, from.name); }, 500);
+  setTimeout(() => { if (engine !== e || e.dead || round.over) return; if (!e.resting) { view.shake = 1; flash(PAPER, 0.4); } e.attacked(kind, from.name); }, 500);
 }
 function hearts(n) { const f = document.createDocumentFragment(); for (let i = 0; i < LIVES; i++) f.append(el('i', i < n ? '' : 'gone')); return f; }
 function paintLives() { $('lives').replaceChildren(hearts(engine.lives)); $('lives').setAttribute('aria-label', engine.lives + ' lives left'); }
 function hurt() {
-  paintLives(); $('lives').children[engine.lives].classList.add('now'); view.shake = 1.5; sfx.hurt(); buzz([120, 50, 120]); flash(RED, 0.6); crack(0.4);
+  paintLives(); $('lives').children[engine.lives].classList.add('now'); view.shake = 1.5; sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4);
   note(engine.lives === 1 ? 'Last life' : engine.lives + ' lives left', 'bad'); tell();
 }
 function tell() { if (round.bot || round.practice) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1), w: engine.round }); }

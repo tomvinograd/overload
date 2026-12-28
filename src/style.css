@@ -1,4 +1,4 @@
-:root{--paper:#e6dcc4;--ink:#26221c;--gold:#ffc21a;--hot:#ff3d8b;--red:#ff4a2e;--night:#0b0d14;--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
+:root{--paper:#e6dcc4;--ink:#26221c;--gold:#ffc21a;--must:#d62a18;--bonus:#2fc4ff;--red:#ff4a2e;--night:#0b0d14;--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--night);color:var(--paper);font:500 16px/1.4 Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -39,7 +39,7 @@ form{display:flex;gap:8px}form button{flex:none;min-width:92px}
 #tip{top:calc(78px + var(--safe-t));left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 1px 5px #000,0 0 14px #000}#tip b{display:block;font:800 min(23px,5.6vw)/1.2 Rubik}#tip span{display:block;font-size:16px;margin-top:2px}
 #stop{left:calc(8px + var(--safe-l));bottom:calc(100dvh - var(--sill) + 6px);height:40px;padding:0 16px;background:#16171cd9;font-weight:800;z-index:5}
 .legend{list-style:none;padding:0;display:grid;gap:5px;font-size:14px;color:#c3bba8}
-.legend li{display:flex;align-items:center;gap:10px}.k{width:22px;height:14px;border-radius:3px;background:var(--paper)}.k.gold{background:var(--gold)}.k.attack{background:var(--hot)}
+.legend li{display:flex;align-items:center;gap:10px}.legend .sign{position:static;width:30px;height:26px;flex:none;border-radius:5px;background-color:var(--must)}.legend .bonus .sign{background-color:var(--bonus)}.legend b{color:var(--paper)}
 #roomcode{font:800 clamp(56px,17vmin,84px)/1 Rubik;letter-spacing:.04em;color:var(--gold);user-select:text;-webkit-user-select:text}
 ol{list-style:none;padding:0;display:grid;gap:6px}
 ol li{display:flex;align-items:center;gap:10px;background:#0b0c10;padding:9px 12px;border-radius:6px}
@@ -56,16 +56,19 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 [data-screen=play] #hud{display:block}
 #cards{position:absolute;top:calc(8px + var(--safe-t));left:calc(8px + var(--safe-l));right:calc(8px + var(--safe-r));display:flex;gap:6px;justify-content:center}
-.card{position:relative;flex:0 1 196px;min-width:0;height:62px;border-radius:7px;overflow:hidden;background:var(--paper);color:var(--ink);padding:5px 9px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;box-shadow:0 3px 0 #0007;animation:in .16s ease-out}
-.card.gold{background:var(--gold)}.card.attack{background:var(--hot);color:#fff}
+.card{position:relative;flex:0 1 196px;min-width:0;height:62px;border-radius:7px;overflow:hidden;background:var(--must);color:#fff;padding:5px 9px 10px 33px;display:flex;align-items:center;justify-content:space-between;gap:6px;box-shadow:0 3px 0 #0007;animation:in .16s ease-out}
+.card.bonus{background:var(--bonus);color:#04202e}
+/* A heart: a life is at stake. A target: doing it attacks a rival. */
+.sign{position:absolute;left:0;top:0;bottom:0;width:26px;background:#0000002e;display:grid;place-items:center}.sign::before{content:"";width:16px;height:16px;background:#fff;clip-path:path("M8 15C2.7 10.3 0 7.7 0 4.3A4.2 4.2 0 0 1 8 2.5 4.2 4.2 0 0 1 16 4.3C16 7.7 13.3 10.3 8 15Z")}
+.bonus .sign::before{width:17px;height:17px;clip-path:none;background:radial-gradient(circle,#04202e 0 2.5px,#0000 3px 5.5px,#04202e 6px 8px,#0000 8.5px)}
+[data-practice] .card{padding-left:9px}[data-practice] .card .sign{display:none}
 .card small{font-size:16px;line-height:1.15;font-weight:800;min-width:0;flex:1}
 .card small em{display:block;font-style:normal;font-weight:500;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .want{font:800 34px/1 Rubik;letter-spacing:-.03em;white-space:nowrap;flex:none;display:flex;align-items:center;gap:3px}
 .card .want.sm{font-size:26px}.card .want.word{font-size:21px;letter-spacing:-.02em}
-.card .bar{position:absolute;left:0;right:0;bottom:0;height:6px;background:#0003}.card .bar i{display:block;height:100%;background:#26221c;transform-origin:left}
-.card.attack .bar i{background:#fff}
-.card.late{animation:late .3s infinite alternate}.card.late .bar i{background:var(--red)}
-.card.normal.late{background:#ff6a4d;color:#1d0a05}.card.normal.late .bar i{background:#1d0a05}
+.card .bar{position:absolute;left:0;right:0;bottom:0;height:6px;background:#0003}.card .bar i{display:block;height:100%;background:#fff;transform-origin:left}
+.card.bonus .bar i{background:#04202e}.card.must .dot{box-shadow:0 0 0 1.5px #fff}
+.card.late{animation:late .3s infinite alternate}.card.late .bar i{background:#1d0a05}
 .card.ok{background:#5fd08a!important;color:#062b14!important;animation:ok .28s forwards}
 .card.lost{animation:lost .25s forwards}
 .sw{display:grid;grid-template-columns:repeat(4,15px);gap:3px}.sw i{height:28px;border-radius:4px;background:#0003;position:relative}.sw i::after{content:"";position:absolute;left:2px;right:2px;height:12px;bottom:2px;border-radius:3px;background:#0007}.sw i.on{background:#26221c}.sw i.on::after{bottom:auto;top:2px;background:#ffb52e}
@@ -83,12 +86,12 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 #clock{position:absolute;right:calc(58px + var(--safe-r));bottom:calc(100% - var(--sill) + 7px);text-align:right;text-shadow:0 1px 4px #000}#clock span{display:block;font:800 12px/1.2 Rubik}#clock b{display:block;font:800 25px/1 Rubik;font-variant-numeric:tabular-nums}
 #note{position:fixed;left:0;right:0;top:var(--mid,30vh);transform:translateY(-50%);text-align:center;font:700 clamp(34px,9vmin,64px)/.85 Karantina;text-transform:uppercase;pointer-events:none;opacity:0;text-shadow:0 2px 10px #000}
 #note.show{animation:note 1.3s ease-out}
-#note.bad{color:#ff8ab8}#note.good{color:var(--gold)}
+#note.bad{color:#ff8571}#note.good{color:var(--bonus)}
 #count{position:fixed;inset:0;display:grid;place-items:center;font:800 40vmin/1 Rubik;color:var(--gold);pointer-events:none;text-shadow:0 6px 30px #000}#count:empty{display:none}
 #fog,#flash,#cracks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #fog{opacity:0;transition:opacity .5s;background:radial-gradient(60% 45% at 30% 75%,#e8edf2f2,transparent),radial-gradient(55% 50% at 75% 65%,#dfe6eceb,transparent),radial-gradient(70% 40% at 50% 100%,#f1f4f7f0,transparent)}
 #fog.on{opacity:.86;animation:drift 3s infinite alternate ease-in-out}
-#flash{opacity:0;background:var(--hot)}
+#flash{opacity:0}
 #cracks{display:none;-webkit-mask-image:linear-gradient(#000 calc(var(--sill) - 70px),transparent var(--sill));mask-image:linear-gradient(#000 calc(var(--sill) - 70px),transparent var(--sill))}#cracks path{fill:none;stroke:#eaf4ff;stroke-width:2}
 [data-screen=play] #cracks{display:block}.dead #cracks{-webkit-mask-image:none;mask-image:none}
 .glitch .card{animation:gl .22s infinite steps(2)}.glitch .card:nth-child(2n){animation-duration:.31s;animation-direction:reverse}
@@ -98,7 +101,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 @keyframes in{from{transform:translateY(-24px);opacity:0}}
 @keyframes ok{to{transform:scale(1.08);opacity:0}}
 @keyframes lost{to{transform:translateY(-20px);opacity:0}}
-@keyframes late{to{transform:scale(1.045)}}
+@keyframes late{to{transform:scale(1.045);background:#fff;color:#a81608}}
 @keyframes note{0%{opacity:0;transform:translateY(-30%)}12%,70%{opacity:1;transform:translateY(-50%)}100%{opacity:0;transform:translateY(-70%)}}
 @keyframes drift{to{transform:translateX(4%) scale(1.08)}}
 @keyframes gl{0%{transform:translate(-4px,2px) skewX(-9deg);filter:hue-rotate(80deg)}50%{transform:translate(5px,-2px) skewX(12deg);filter:blur(2.5px)}100%{transform:none}}
@@ -107,7 +110,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 }
 @media (orientation:portrait) and (max-height:720px){.sheet{padding:14px 20px;gap:10px}h1{font-size:58px}.sheet .big{padding:11px}.sheet button{min-height:44px;padding:9px 14px}.solo{padding-top:10px}}
 @media (orientation:landscape) and (max-height:480px){
-  .card{height:46px;padding:3px 7px 7px;flex-basis:132px;gap:4px}.card small{font-size:12px}.card small em{font-size:10px}.card .want{font-size:25px}.card .want.sm{font-size:18px}.card .want.word{font-size:15px}.card .bar{height:5px}
+  .card{height:46px;padding:3px 7px 7px;flex-basis:132px;gap:4px}.card small{font-size:12px}.card small em{font-size:10px}.card .want{font-size:25px}.card .want.sm{font-size:18px}.card .want.word{font-size:15px}.card .bar{height:5px}#cards .sign{left:5px;top:22px;bottom:auto;width:14px;height:14px;background:none}#cards .sign::before{flex:none;transform:scale(.75)}.card small em{padding-left:13px}[data-practice] .card small em{padding-left:0}
   .sw{grid-template-columns:repeat(4,10px);gap:2px}.sw i{height:22px}.sw i::after{height:9px}.dot{width:15px;height:15px;font-size:9px}.card.busy .dot{width:11px;height:11px;font-size:7px}.dots{gap:2px!important}
   .sheet{width:min(680px,100vw - 24px);padding:14px 20px;gap:9px}h1{font-size:60px}
   #menu{display:none;grid-template-columns:1fr 1fr;gap:9px 24px;align-items:center}[data-screen=menu] #menu{display:grid}#menu h1{grid-column:1}#menu .lead{grid-column:1;grid-row:2/4;align-self:start}#menu .legend{grid-column:1;grid-row:5}#menu #update{grid-column:1/-1;grid-row:7}#menu #install{grid-column:1;grid-row:4}#menu #installhelp{grid-column:1/-1;grid-row:6}#menu label{grid-column:2;grid-row:1;padding-right:36px}#menu .duo{grid-column:2;grid-row:2}#menu form{grid-column:2;grid-row:3}#menu .solo{grid-column:2;grid-row:4/6;border:0;padding:0}

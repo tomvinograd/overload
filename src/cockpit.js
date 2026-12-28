@@ -283,7 +283,7 @@ export class Cockpit {
     const kind = task.control, M = this.m, src = kind === 'switches' ? M.sw[task.part].lever : kind === 'seq' ? M.seq[task.part].cap : M[kind];
     for (const [id, g] of this.grabs) if (g.kind === kind) { this.grabs.delete(id); this.act.hold(kind, false); }
     const o = new THREE.Group(), c = src.clone(); c.position.set(0, 0, kind === 'switches' ? -0.12 : -0.05); c.scale.setScalar(1); o.add(c); o.traverse(q => { q.castShadow = q.receiveShadow = false; });
-    const tint = task.source === 'attack' ? '#ff3d8b' : '#fff3d6', halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: tint, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false })), reach = LOOSE[kind][1]; halo.scale.setScalar(reach * 5); o.add(halo);
+    const tint = '#ff3420', halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: tint, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false })), reach = LOOSE[kind][1]; halo.scale.setScalar(reach * 5); o.add(halo);
     const home = src.position.clone(), socket = new THREE.Mesh(new THREE.RingGeometry(reach * 0.72, reach * 0.72 + 0.05, 36), new THREE.MeshBasicMaterial({ color: tint, transparent: true, toneMapped: false, depthWrite: false })); socket.position.set(home.x, home.y, 0.075); this.tiles[kind].add(socket);
     const at = this.tiles[kind].localToWorld(home.clone()), n = at.clone().project(this.cam), used = [...this.parts.values()].map(q => q.lane), lane = [0, 1, 2, 3].sort(() => Math.random() - 0.5).sort((a, b) => used.filter(x => x === a).length - used.filter(x => x === b).length)[0];
     src.visible = false; this.dirty = 2;
@@ -321,7 +321,7 @@ export class Cockpit {
       const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, s = Math.random() * 9;
       for (let j = 0; j < p.count; j++) { const v = new THREE.Vector3().fromBufferAttribute(p, j), n = 1 + 0.2 * Math.sin(v.x * 3 + s) * Math.cos(v.y * 3.4 + s) + 0.12 * Math.sin(v.z * 6 + s * 2); p.setXYZ(j, v.x * n, v.y * n, v.z * n); }
       g.computeVertexNormals();
-      const o = new THREE.Mesh(g, mat(task.source === 'attack' ? '#c9606a' : '#a8917a', 0.95, 0, { flatShading: true, emissive: task.source === 'attack' ? '#5a1022' : '#3a2a1c' }));
+      const o = new THREE.Mesh(g, mat(task.source === 'gold' ? '#5fa3c4' : '#c9604f', 0.95, 0, { flatShading: true, emissive: task.source === 'gold' ? '#0f3f5a' : '#5a1810' }));
       const x = -0.74 + 1.48 * (i + 0.2 + Math.random() * 0.6) / task.want, y = Math.random(), size = this.tall ? 2.3 : 2.1;
       this.scene.add(o); this.rocks.set(task.id + ':' + i, { o, task, x, y, size, spin: Math.random() * 2 + 0.6, drift: (Math.random() - 0.5) * 0.12, t: 0 });
     }
@@ -348,7 +348,7 @@ export class Cockpit {
     });
   }
   launch(id, incoming, done) {
-    const s = this.ships.get(id), color = incoming ? '#ff3d8b' : '#ffc21a', far = s ? s.o.position.clone() : this.at(0, 0.5, 60), near = this.at(0, this.limit - 0.25, 7);
+    const s = this.ships.get(id), color = incoming ? '#ff3420' : '#2fc4ff', far = s ? s.o.position.clone() : this.at(0, 0.5, 60), near = this.at(0, this.limit - 0.25, 7);
     const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.scene.add(o);
     this.shots.push({ o, a: incoming ? far : near, b: incoming ? near : far, l: 0.5, m: 0.5, color, done: () => { this.burst(incoming ? near : far, color, 34, incoming ? 3 : 10); done?.(); } });
   }
