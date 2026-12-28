@@ -19,3 +19,6 @@ export async function relay() {
     if (t === 3) { let i = 1; while (b[i] & 128) i++; const n = b.readUInt16BE(i + 1), topic = b.subarray(i + 3, i + 3 + n).toString(); for (const o of all) if (o.topic === topic) o.send(b); } }); });
   await new Promise(r => w.on('listening', r)); return '?relay=ws://127.0.0.1:' + w.address().port;
 }
+// Answers both questions of the break.
+const LV = { jam: 1, surge: 1, rocks: 1, virus: 2, leak: 2, breach: 2, blackout: 3, meltdown: 3, breakup: 3 };
+export async function pick(p, key) { await wait(500); await p.click(`[data-hard="${LV[key]}"]`); await wait(300); await p.click(`[data-pick=${key}]`); }

@@ -1,5 +1,5 @@
 // Two or more players (node tests/duel.mjs [number|real]) in separate browsers: join, start, attack, lose, play again, leave.
-import { open, wait, relay } from './lib.mjs'; import assert from 'node:assert';
+import { open, wait, relay, pick } from './lib.mjs'; import assert from 'node:assert';
 const real = process.argv[2] === 'real', n = +process.argv[2] || 2; let q = '';
 if (!real) q = await relay();
 const t = await open(Array.from({ length: n }, () => [700, 500]), q), [a, b, ...rest] = t.pages, c = rest[0], names = ['Tom', 'דנה', 'Gil', 'Maximilian X', 'Noa', 'Adam', 'Lia', 'Omer'];
@@ -22,7 +22,7 @@ for (const p of t.pages) if (p !== b) await p.waitForFunction(() => [...overload
 if (n > 2) { await wait(500); await a.screenshot({ path: 'tests/out/duel' + n + '.png' }); const col = await Promise.all(t.pages.map(p => p.evaluate(() => [...overload.round.rivals.values()].map(r => r.name + r.color)))); assert.equal(new Set(col.flat()).size, n); }
 // the break: one picks, the others are waited for, then all start together with their own picks
 await Promise.all(t.pages.map(p => p.evaluate(() => { overload.engine.roundLeft = 0.01; }))); for (const p of t.pages) await p.waitForFunction(() => 'rest' in document.body.dataset);
-await a.click('[data-pick=blackout]'); await wait(700); assert.match(await txt(a, '#restnote'), /Waiting for/); for (const p of t.pages.slice(1)) { await p.click('[data-pick=surge]'); await p.click('[data-pick=virus]'); } const r0 = Date.now();
+await pick(a, 'blackout'); await wait(700); assert.match(await txt(a, '#restnote'), /Waiting for/); for (const p of t.pages.slice(1)) { await wait(300); await p.click('[data-hard="1"]'); await wait(300); await p.click('#restback'); await pick(p, 'virus'); } const r0 = Date.now();
 for (const p of t.pages) await p.waitForFunction(() => overload.engine.round === 2 && !overload.engine.resting && !('rest' in document.body.dataset), { timeout: 4000 }); assert.deepEqual(await Promise.all(t.pages.map(p => p.evaluate(() => overload.engine.plan))), t.pages.map((_, i) => i ? 'virus' : 'blackout')); step('break: all picked, next round after ' + (Date.now() - r0) + ' ms'); for (const p of t.pages) await calm(p);
 // somebody does not pick: the time runs out by itself; an attack during the break comes after it
 await Promise.all(t.pages.map(p => p.evaluate(() => { overload.engine.roundLeft = 0.01; }))); await wait(300); await b.evaluate(() => { const o = overload, r = [...o.round.rivals.values()][0]; r.alive && o.room.on('atk', { f: r.id, r: o.round.id, to: o.room.id, a: 'blackout' }); }); await Promise.all(t.pages.map(p => p.evaluate(() => { overload.round.rest = 0.4; })));

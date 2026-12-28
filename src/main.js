@@ -8,7 +8,7 @@ const store = { get(k) { try { return localStorage['ov' + k]; } catch { return n
 const time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const params = new URLSearchParams(location.search);
-const SEATS = 8, REST = 12;     // REST: seconds in a break, less when everyone has picked
+const SEATS = 8, REST = 15;     // REST: seconds in a break, less when everyone has picked
 // Another relay can be given in the address, for a private server or for tests.
 const relays = params.get('relay') ? [params.get('relay')] : RELAYS;
 
@@ -93,34 +93,58 @@ function event(type, k) {
   if (type === 'dead') die(k);
 }
 // ---- the break between rounds ----
-// One press picks the level and the attack. It can be changed until the next round starts.
-$('picks').append(...LEVEL_NAMES.map((name, i) => {
-  const row = el('section', 'level l' + (i + 1)), h = el('h2', '', name); h.append(el('small', '', ['short optional tasks', 'longer optional tasks', 'the longest ones'][i])); row.append(h);
-  for (const [key, a] of Object.entries(ATTACKS)) if (a.level === i + 1) { const b = el('button', '', a.name); b.dataset.pick = key; b.append(el('small', '', a.hint)); b.onclick = () => choose(key); row.append(b); }
-  return row;
-}));
+// One question at a time: how hard, then which attack, then only what was picked. The attack is final: when all have picked, the round starts.
+const POWER = ['Weak attack', 'Strong attack', 'Brutal attack'];
+const ICON = {
+  jam: '<path d="M12 21V11M8 21h8"/><circle cx="12" cy="9" r="1.6"/><path d="M8.2 12.4a5 5 0 010-6.8M15.8 5.6a5 5 0 010 6.8M5.2 15a9 9 0 010-12M18.8 3a9 9 0 010 12"/>',
+  surge: '<path d="M13.5 2L5 13.5h6L10 22l9-12h-6.5z"/>',
+  rocks: '<path d="M4 13l2.5-6 6-2.5 5 4-.5 6-5 4.500-6-1z"/><path d="M9 9.500l3 1.500M19 17.500l2 .5-.5 2.500-2.500-.5z"/>',
+  virus: '<circle cx="12" cy="12" r="5"/><path d="M12 7V3M12 21v-4M7 12H3M21 12h-4M8.500 8.500L5.500 5.500M18.500 18.500l-3-3M15.500 8.500l3-3M5.500 18.500l3-3"/>',
+  leak: '<path d="M3 20h18M7 16c-2-2.500 2-4 0-6.500s1.500-3.500 0-5.500M12 16c-2-2.500 2-4 0-6.500s1.500-3.500 0-5.500M17 16c-2-2.500 2-4 0-6.500s1.500-3.500 0-5.500"/>',
+  breach: '<path d="M4 4h16v16H4z"/><path d="M12.500 4L10 9l4 3-4.500 3.500L12 20"/>',
+  blackout: '<path d="M9 17c0-2.500-3-3.500-3-7.500a6 6 0 0112 0c0 4-3 5-3 7.500zM10 21h4M3 3l18 18"/>',
+  meltdown: '<path d="M12 2c1 4 6 6 6 11.500a6 6 0 01-12 0c0-2.500 1.500-3.500 2-5.500 1.500 1 2 2 2 3 1.500-2 2.500-5 2-9z"/>',
+  breakup: '<path d="M10 3H3v13l3.500-3L9 16l-1.500-6zM14 21h7V8l-3.500 3L15 8l1.500 6z"/>',
+};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+const bars = n => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + [0, 1, 2].map(i => `<rect x="${2 + i * 7.5}" y="${15 - i * 6}" width="5" height="${7 + i * 6}" rx="1.200"${i < n ? '' : ' opacity=".22"'}/>`).join('') + '</svg>';
+function option(svg, name, text, act) { const b = el('button', 'option'); b.innerHTML = svg; const d = el('span', '', name); d.append(el('small', '', text)); b.append(d); b.onclick = act; return b; }
+function paintPick() {
+  const { hard, pick } = round, box = $('picks'), step = pick ? 3 : hard ? 2 : 1; round.stepAt = performance.now();
+  $('resttitle').textContent = ['How hard?', 'Your attack', 'Ready'][step - 1];
+  $('restwhy').textContent = ['You get optional tasks next round. Each one you finish attacks a rival.', 'Pick what hits a rival each time you finish an optional task.', ''][step - 1];
+  if (step === 1) box.replaceChildren(...LEVEL_NAMES.map((n, i) => { const b = option(bars(i + 1), n + ' tasks', POWER[i], () => chooseLevel(i + 1)); b.dataset.hard = i + 1; return b; }));
+  if (step === 2) box.replaceChildren(...Object.keys(ATTACKS).filter(k => ATTACKS[k].level === hard).map(k => { const b = option(icon(k), ATTACKS[k].name, ATTACKS[k].hint, () => choose(k)); b.dataset.pick = k; return b; }));
+  if (step === 3) { const d = el('div', 'picked'); d.innerHTML = icon(pick); d.append(el('b', '', ATTACKS[pick].name), el('span', '', LEVEL_NAMES[hard - 1] + ' tasks')); box.replaceChildren(d); }
+  $('restback').style.visibility = step === 2 ? '' : 'hidden';
+}
+// Fingers are still busy with the console when the break comes, and a double tap must not answer the next question.
+const tooSoon = () => !round || !engine?.resting || round.over || performance.now() - round.stepAt < (round.hard ? 250 : 450);
+function chooseLevel(n) { if (tooSoon()) return; round.hard = n; paintPick(); sfx.click(); buzz(12); }
+$('restback').onclick = () => { if (tooSoon() || round.pick) return; round.hard = 0; paintPick(); sfx.click(); };
 function startRest() {
-  view.release(); view.live = false; view.danger = 0; view.speed = 150; round.rest = REST; round.pick = null; round.said = '';
+  view.release(); view.live = false; view.danger = 0; view.speed = 150; round.rest = REST; round.pick = null; round.hard = 0; round.said = '';
   if (round.bot) { round.bot.rest(); round.rivals.get('bot').ready = 1e9; }
-  $('resttitle').textContent = `Round ${engine.round} done`; paintPick(); body.dataset.rest = ''; $('rest').scrollTop = 0; sfx.rest(); buzz(60);
+  paintPick(); body.dataset.rest = ''; $('rest').scrollTop = 0; sfx.rest(); buzz(60);
 }
 function endRest() { delete body.dataset.rest; }
 function choose(key) {
-  if (!round || !engine?.resting || round.over) return;
-  const first = !round.pick; round.pick = key; paintPick(); sfx.gold(); buzz(15);
-  if (first && !round.bot) room?.send('rdy', { r: round.id, w: engine.round + 1 }, true);
+  if (tooSoon() || round.pick) return;
+  round.pick = key; paintPick(); sfx.gold(); buzz(15);
+  if (!round.bot) room?.send('rdy', { r: round.id, w: engine.round + 1 }, true);
 }
-function paintPick() { document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pick === round.pick)); }
+// What is sent if the time runs out now.
+const fallback = () => round.pick || (round.hard ? Object.keys(ATTACKS).find(k => ATTACKS[k].level === round.hard) : round.plan || DEFAULT_ATTACK);
 const choosing = () => [...round.rivals.values()].filter(r => r.alive && r.ready <= engine.round);
 function restTick(dt) {
   if (round.pick && !choosing().length) round.rest = Math.min(round.rest, 1.5);
   if ((round.rest -= dt) > 0) return;
-  round.plan = round.pick || round.plan || DEFAULT_ATTACK; endRest(); engine.next(round.plan); round.bot?.next(); view.live = true; note('Round ' + engine.round, 'good'); sfx.round();
+  round.plan = fallback(); endRest(); engine.next(round.plan); round.bot?.next(); view.live = true; note('Round ' + engine.round, 'good'); sfx.round();
 }
 function paintRest() {
   const left = Math.max(0, round.rest); $('restleft').style.transform = `scaleX(${left / REST})`;
-  const slow = choosing().map(r => r.name), none = ATTACKS[round.plan || DEFAULT_ATTACK].name;
-  const say = !round.pick ? `${Math.ceil(left)} seconds. No pick means ${none}.` : slow.length ? `Waiting for ${slow.length > 2 ? slow.length + ' pilots' : slow.join(' and ')}, ${Math.ceil(left)} seconds at most.` : 'Here we go';
+  const slow = choosing().map(r => called(r.name)), sec = String(Math.ceil(left)); if ($('restsec').textContent !== sec) $('restsec').textContent = sec;
+  const say = !round.pick ? (left < 5 ? `Time is almost up: ${ATTACKS[fallback()].name}` : '') : slow.length ? `Waiting for ${slow.length > 2 ? slow.length + ' pilots' : slow.join(' and ')}` : 'Here we go';
   if (say !== round.said) $('restnote').textContent = round.said = say;
 }
 function paintClock() { const a = 'Round ' + engine.round, b = String(Math.max(0, Math.min(99, Math.ceil(engine.roundLeft)))); if ($('roundno').textContent !== a) $('roundno').textContent = a; if ($('left').textContent !== b) $('left').textContent = b; }

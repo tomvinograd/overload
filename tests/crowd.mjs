@@ -1,5 +1,5 @@
 // How a full room of eight looks: lobby, flight and the list for someone who is out. The other seven are made up here.
-import { open, wait } from './lib.mjs'; import assert from 'node:assert';
+import { open, wait, pick } from './lib.mjs'; import assert from 'node:assert';
 const only = process.argv[2] || 'port', t = await open([{ port: [375, 667, 1], land: [667, 375, 1], desk: [1280, 720] }[only]], '?relay=ws://127.0.0.1:9'), p = t.pages[0], shot = n => p.screenshot({ path: `tests/out/crowd-${only}-${n}.png` });
 await p.type('#name', 'Tom'); await p.click('#create'); await wait(400);
 const txt = q => p.$eval(q, e => e.textContent);
@@ -15,7 +15,7 @@ assert.equal(await p.evaluate(() => document.querySelectorAll('.rival').length),
 // a press on a name aims at that pilot, and the next attack goes there
 const chip = await p.evaluate(() => { overload.engine.drop(overload.engine.busy('rocks')); overload.engine.drop(overload.engine.busy('knob')); const b = [...document.querySelectorAll('.rival')][3].getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await p.mouse.click(...chip); assert.equal(await p.evaluate(() => overload.round.target), 'p3');
 await p.evaluate(() => { const e = overload.engine, k = e.make('knob', 'gold', { attack: 'breach' }); e.set('knob', k.want); }); await wait(300); assert.equal(await p.evaluate(() => overload.round.rivals.get('p3').sent), 1); await shot('aim');
-await p.evaluate(() => { overload.engine.calm(); overload.engine.roundLeft = 0.01; }); await wait(600); await p.click('[data-pick=leak]'); await wait(300); await shot('rest'); console.log(only, 'break scrolls:', await p.$eval('#rest', e => e.scrollHeight > e.clientHeight + 1), await txt('#restnote')); await p.evaluate(() => { overload.round.rest = 0.1; }); await wait(400); await p.evaluate(() => { overload.engine.calm(); overload.engine.make('knob', 'normal'); });
+await p.evaluate(() => { overload.engine.calm(); overload.engine.roundLeft = 0.01; }); await wait(600); await shot('rest1'); await p.click('[data-hard="3"]'); await wait(300); await shot('rest2'); await p.click('#restback'); await pick(p, 'leak'); await wait(300); await shot('rest'); console.log(only, 'break scrolls:', await p.$eval('#rest', e => e.scrollHeight > e.clientHeight + 1), await txt('#restnote')); await p.evaluate(() => { overload.round.rest = 0.1; }); await wait(400); await p.evaluate(() => { overload.engine.calm(); overload.engine.make('knob', 'normal'); });
 await say(5, 'dead', { t: 3 }); await wait(200); assert.equal(await p.evaluate(() => [...document.querySelectorAll('.rival')].filter(e => !e.hidden).length), 6);
 await p.evaluate(() => { overload.engine.lives = 1; overload.engine.tasks[0].left = 0; }); await wait(2300); await shot('watch'); await say(0, 'st', { n: 1, u: 1, l: 1, t: 8 }); await wait(200);
 assert.equal(await p.evaluate(() => document.querySelectorAll('#ranks .hearts').length), 6); for (const i of [1, 2, 3, 4, 6]) await say(i, 'dead', { t: 10 + i }); await wait(2000); await shot('end'); assert.match(await p.$eval('#ranks .first', e => e.textContent), /דנה/);

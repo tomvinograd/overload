@@ -16,14 +16,14 @@ const FLOOR = { knob: 2.2, throttle: 1.9, slider: 1.9, switches: 2.4, seq: 3, wh
 export const ROUND_SECONDS = 20;
 export const LEVEL_NAMES = ['Easy', 'Medium', 'Hard'];
 export const ATTACKS = {
-  jam: { level: 1, name: 'Radio jam', hint: '1 quick task', gives: ['slider'] },
-  surge: { level: 1, name: 'Power surge', hint: '1 quick task', gives: ['knob'] },
+  jam: { level: 1, name: 'Radio jam', hint: 'Radio to retune', gives: ['slider'] },
+  surge: { level: 1, name: 'Power surge', hint: 'Power to reset', gives: ['knob'] },
   rocks: { level: 1, name: 'Rock storm', hint: '2 rocks to shoot', gives: ['rocks'] },
-  virus: { level: 2, name: 'Virus', hint: '1 long task, cards jump', gives: ['seq'], fx: 'glitch' },
-  leak: { level: 2, name: 'Steam leak', hint: '1 long task in fog', gives: ['wheel'], fx: 'fog' },
+  virus: { level: 2, name: 'Virus', hint: 'Color code, cards jump', gives: ['seq'], fx: 'glitch' },
+  leak: { level: 2, name: 'Steam leak', hint: 'Valve to spin, in fog', gives: ['wheel'], fx: 'fog' },
   breach: { level: 2, name: 'Hull breach', hint: 'A part breaks off', gives: ['fix'], fx: 'shake' },
-  blackout: { level: 3, name: 'Blackout', hint: '2 tasks in the dark', gives: ['switches', 'plug'], fx: 'dark' },
-  meltdown: { level: 3, name: 'Meltdown', hint: '2 long tasks in fog', gives: ['button', 'wheel'], fx: 'fog' },
+  blackout: { level: 3, name: 'Blackout', hint: '2 tasks, lights out', gives: ['switches', 'plug'], fx: 'dark' },
+  meltdown: { level: 3, name: 'Meltdown', hint: '2 long tasks, in fog', gives: ['button', 'wheel'], fx: 'fog' },
   breakup: { level: 3, name: 'Break-up', hint: '2 parts break off', gives: ['fix', 'fix'], fx: 'shake' },
 };
 export const DEFAULT_ATTACK = 'jam';
