@@ -9,6 +9,14 @@ h1{font:700 clamp(64px,17vmin,120px)/.8 Karantina,Rubik,sans-serif;text-transfor
 
 .sheet{position:fixed;inset:0;margin:auto;width:min(420px,100vw - 24px);height:max-content;max-height:calc(100dvh - 16px);overflow:auto;padding:22px 24px;display:none;flex-direction:column;gap:14px;background:#16171cf2;border-radius:10px;touch-action:pan-y}
 [data-screen=menu] #menu,[data-screen=lobby] #lobby,[data-screen=result] #result{display:flex}
+[data-rest] #rest{display:flex}[data-rest] #cards,[data-rest] #rivals,[data-rest] #clock,[data-rest] #lives,[data-rest] #mute,[data-rest] #note{visibility:hidden}
+#rest{z-index:4;width:min(620px,100vw - 16px);padding:16px 18px;gap:10px}#rest h1{font-size:clamp(44px,11vmin,72px)}#rest[class] .lead{line-height:1.3}
+#picks{display:grid;gap:10px}.level{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.level h2{grid-column:1/-1;font:800 17px/1.2 Rubik;display:flex;align-items:baseline;gap:8px}.level h2 small{font-weight:500;font-size:13px;color:#c3bba8}
+.level button{padding:9px 8px;min-height:62px;font-weight:800;line-height:1.15;text-align:left;border-left:5px solid var(--lv)}.level button small{display:block;font-weight:500;font-size:12.5px;line-height:1.25;margin-top:3px;color:#d5cdb9}
+.l1{--lv:#5fd08a}.l2{--lv:var(--gold)}.l3{--lv:var(--hot)}
+.sheet .level button[aria-pressed=true]{background:var(--gold);color:var(--ink)}.level button[aria-pressed=true] small{color:var(--ink)}
+#rest .bar{height:7px;border-radius:4px;background:#34353c;overflow:hidden}#rest .bar i{display:block;height:100%;background:var(--paper);transform-origin:left}#restnote{min-height:1.4em}
 .lead{color:#c3bba8}
 .lead:empty{display:none}
 .sheet button{background:#34353c;padding:12px 16px;min-height:46px}
@@ -64,7 +72,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 .many .rival{flex:0 0 76px;min-width:0;padding:1px 6px 4px;font-size:12px;gap:0 5px;grid-template-columns:auto 1fr}.many .rival b{line-height:1.35}.many .rival .hearts{grid-column:1/-1}.many .rival .hearts i{width:auto;height:4px;flex:1;clip-path:none}.many .rival u{display:none}
 .hearts{display:flex;gap:3px}.hearts i{width:12px;height:11px;flex:none;border-radius:0!important;background:var(--red);clip-path:path("M6 11C2 7.6 0 5.6 0 3.2A3.1 3.1 0 0 1 6 1.9 3.1 3.1 0 0 1 12 3.2C12 5.6 10 7.6 6 11Z")}.hearts i.gone{background:#6a6660}
 #lives{position:absolute;right:calc(10px + var(--safe-r));bottom:calc(100% - var(--sill) + 54px);gap:4px;filter:drop-shadow(0 1px 3px #000)}#lives i{width:24px;height:22px;clip-path:path("M12 22C4 15.2 0 11.2 0 6.4A6.2 6.2 0 0 1 12 3.8 6.2 6.2 0 0 1 24 6.4C24 11.2 20 15.2 12 22Z")}#lives i.now{animation:heart .9s ease-out}
-#clock{position:absolute;right:calc(58px + var(--safe-r));bottom:calc(100% - var(--sill) + 12px);font:800 26px/1 Rubik;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
+#clock{position:absolute;right:calc(58px + var(--safe-r));bottom:calc(100% - var(--sill) + 7px);text-align:right;text-shadow:0 1px 4px #000}#clock span{display:block;font:800 12px/1.2 Rubik}#clock b{display:block;font:800 25px/1 Rubik;font-variant-numeric:tabular-nums}
 #note{position:fixed;left:0;right:0;top:var(--mid,30vh);transform:translateY(-50%);text-align:center;font:700 clamp(34px,9vmin,64px)/.85 Karantina;text-transform:uppercase;pointer-events:none;opacity:0;text-shadow:0 2px 10px #000}
 #note.show{animation:note 1.3s ease-out}
 #note.bad{color:#ff8ab8}#note.good{color:var(--gold)}
@@ -96,7 +104,8 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
   [data-screen=lobby] #lobby,[data-screen=result] #result{display:grid;grid-template-columns:1fr 1.25fr;gap:8px 24px;align-content:start;padding-right:62px}
   #lobby>*,#result>*{grid-column:1}#lobby #players{grid-area:1/2/7/3;align-self:start}#result #ranks{grid-area:1/2/5/3;align-self:start}#result #again{grid-row:4}#result dl{grid-row:3}#result #wait,#result #home{grid-column:1/-1}
   ol li,ol.many li{padding:6px 9px}#result dd{font-size:20px}#result dt{font-size:12px}
-  #clock{font-size:20px}#lives{bottom:calc(100% - var(--sill) + 50px)}
+  #rest{gap:8px;padding:12px 16px}#rest h1{font-size:42px}#picks{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.level{grid-template-columns:1fr;gap:5px;align-content:start}.level button{min-height:46px;padding:5px 9px;font-size:15px}.level h2 small{font-size:11px}
+  #clock b{font-size:22px}#lives{bottom:calc(100% - var(--sill) + 52px)}
 }
 @media (hover:hover){.sheet button:hover{background:#42434b}.sheet .big:enabled:hover{background:#ffd152}.sheet .quiet:hover{background:none;color:#fff}}
 @media (prefers-reduced-motion:reduce){.card.late,#fog.on{animation:none}}

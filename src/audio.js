@@ -36,6 +36,8 @@ export const sfx = {
   grab() { tone(330, 0.07, { to: 440, type: 'triangle', vol: 0.2 }); },
   clunk() { tone(130, 0.14, { to: 60, type: 'sine', vol: 0.6 }); hiss(0.06, 1800, { vol: 0.5, q: 2 }); },
   hurt() { hiss(0.8, 700, { to: 50, vol: 0.9, type: 'lowpass' }); tone(200, 0.5, { to: 45, type: 'sawtooth', vol: 0.25 }); [0.25, 0.45].forEach(a => tone(520, 0.14, { to: 390, vol: 0.11, at: a })); },
+  rest() { [523, 659, 784].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.2, at: i * 0.09 })); hiss(1.4, 300, { to: 2600, vol: 0.25 }); },
+  round() { tone(440, 0.12, { vol: 0.1 }); tone(880, 0.3, { vol: 0.1, at: 0.12 }); },
   tick(u) { tone(u ? 1250 : 1000, 0.035, { vol: 0.09 }); },
   beat(v) { tone(74, 0.16, { to: 38, type: 'sine', vol: v }); },
   count(go) { tone(go ? 880 : 440, go ? 0.5 : 0.16, { vol: 0.12 }); },

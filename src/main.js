@@ -1,4 +1,4 @@
-import { Engine, Bot, ATTACKS, PARTS, LIVES, pace } from './engine.js';
+import { Engine, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
@@ -8,7 +8,7 @@ const store = { get(k) { try { return localStorage['ov' + k]; } catch { return n
 const time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const params = new URLSearchParams(location.search);
-const SEATS = 8;
+const SEATS = 8, REST = 12;     // REST: seconds in a break, less when everyone has picked
 // Another relay can be given in the address, for a private server or for tests.
 const relays = params.get('relay') ? [params.get('relay')] : RELAYS;
 
@@ -72,13 +72,13 @@ function paintCards() {
 // ---- a round ----
 function begin(rivals, opts) {
   if (round) stopRound();
-  wake(); engineHum(0.5);
-  round = { rivals: new Map(rivals.map(r => [r.id, { ...r, alive: true, lives: LIVES, t: 0, n: 0, u: 1, sent: 0 }])), color: PAPER, ...opts, count: 3.4, over: false, death: 0, target: null };
+  endRest(); wake(); engineHum(0.5);
+  round = { rivals: new Map(rivals.map(r => [r.id, { ...r, alive: true, lives: LIVES, t: 0, n: 0, u: 1, sent: 0, ready: 0 }])), color: PAPER, ...opts, count: 3.4, over: false, death: 0, target: null };
   engine = new Engine(event); view.setRivals([...round.rivals.values()]); view.off = false; view.fx = {}; view.danger = 0; body.classList.remove('dead', 'glitch'); $('fog').className = '';
-  $('cards').replaceChildren(); cards.clear(); view.clear(); $('cracks').replaceChildren(); $('cracks').style.opacity = ''; paintLives(); paintRivals(); $('clock').textContent = '0:00'; show('play'); last = performance.now();
+  $('cards').replaceChildren(); cards.clear(); view.clear(); $('cracks').replaceChildren(); $('cracks').style.opacity = ''; paintLives(); paintRivals(); paintClock(); show('play'); last = performance.now();
   try { navigator.wakeLock?.request('screen').then(l => { round ? round.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
-function stopRound() { view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
+function stopRound() { endRest(); view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
 
 function event(type, k) {
   if (type === 'task' && k.kind === 'fix') { addCard(k); view.addPart(k); view.shake = Math.max(view.shake, 0.6); sfx.snap(); buzz(30); }
@@ -88,9 +88,43 @@ function event(type, k) {
   if (type === 'wrong') { sfx.wrong(); cards.get(k)?.c.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 160 }); }
   if (type === 'fx') { view.fx[k] = true; if (k === 'fog') $('fog').className = 'on'; if (k === 'glitch') body.classList.add('glitch'); }
   if (type === 'fxend') { delete view.fx[k]; if (k === 'fog') $('fog').className = ''; if (k === 'glitch') body.classList.remove('glitch'); }
+  if (type === 'rest') startRest();
   if (type === 'hurt') hurt();
   if (type === 'dead') die(k);
 }
+// ---- the break between rounds ----
+// One press picks the level and the attack. It can be changed until the next round starts.
+$('picks').append(...LEVEL_NAMES.map((name, i) => {
+  const row = el('section', 'level l' + (i + 1)), h = el('h2', '', name); h.append(el('small', '', ['short optional tasks', 'longer optional tasks', 'the longest ones'][i])); row.append(h);
+  for (const [key, a] of Object.entries(ATTACKS)) if (a.level === i + 1) { const b = el('button', '', a.name); b.dataset.pick = key; b.append(el('small', '', a.hint)); b.onclick = () => choose(key); row.append(b); }
+  return row;
+}));
+function startRest() {
+  view.release(); view.live = false; view.danger = 0; view.speed = 150; round.rest = REST; round.pick = null; round.said = '';
+  if (round.bot) { round.bot.rest(); round.rivals.get('bot').ready = 1e9; }
+  $('resttitle').textContent = `Round ${engine.round} done`; paintPick(); body.dataset.rest = ''; $('rest').scrollTop = 0; sfx.rest(); buzz(60);
+}
+function endRest() { delete body.dataset.rest; }
+function choose(key) {
+  if (!round || !engine?.resting || round.over) return;
+  const first = !round.pick; round.pick = key; paintPick(); sfx.gold(); buzz(15);
+  if (first && !round.bot) room?.send('rdy', { r: round.id, w: engine.round + 1 }, true);
+}
+function paintPick() { document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pick === round.pick)); }
+const choosing = () => [...round.rivals.values()].filter(r => r.alive && r.ready <= engine.round);
+function restTick(dt) {
+  if (round.pick && !choosing().length) round.rest = Math.min(round.rest, 1.5);
+  if ((round.rest -= dt) > 0) return;
+  round.plan = round.pick || round.plan || DEFAULT_ATTACK; endRest(); engine.next(round.plan); round.bot?.next(); view.live = true; note('Round ' + engine.round, 'good'); sfx.round();
+}
+function paintRest() {
+  const left = Math.max(0, round.rest); $('restleft').style.transform = `scaleX(${left / REST})`;
+  const slow = choosing().map(r => r.name), none = ATTACKS[round.plan || DEFAULT_ATTACK].name;
+  const say = !round.pick ? `${Math.ceil(left)} seconds. No pick means ${none}.` : slow.length ? `Waiting for ${slow.length > 2 ? slow.length + ' pilots' : slow.join(' and ')}, ${Math.ceil(left)} seconds at most.` : 'Here we go';
+  if (say !== round.said) $('restnote').textContent = round.said = say;
+}
+function paintClock() { const a = 'Round ' + engine.round, b = String(Math.max(0, Math.min(99, Math.ceil(engine.roundLeft)))); if ($('roundno').textContent !== a) $('roundno').textContent = a; if ($('left').textContent !== b) $('left').textContent = b; }
+
 // The rival picked by hand, or else one of those who got the fewest attacks from me.
 function aim() { const up = [...round.rivals.values()].filter(r => r.alive), least = Math.min(...up.map(r => r.sent)), few = up.filter(r => r.sent === least); return up.find(r => r.id === round.target) || few[Math.floor(Math.random() * few.length)]; }
 // A press in the window that met no rock and no part: maybe it was on a rival's name.
@@ -106,10 +140,11 @@ function attack(kind) {
 }
 function hit(kind, from) {
   if (!round || round.over || !engine || engine.dead || !Object.hasOwn(ATTACKS, kind)) return;
-  const e = engine; sfx.incoming(); buzz([40, 40, 80]); note(ATTACKS[kind].name + '!', 'bad');
+  const e = engine; if (e.resting) { e.attacked(kind, from.name); return; }      // it waits for the next round
+  sfx.incoming(); buzz([40, 40, 80]); note(ATTACKS[kind].name + '!', 'bad');
   view.launch(from.id, true);
   // By the clock, not by the animation: a hidden tab draws nothing.
-  setTimeout(() => { if (engine !== e || e.dead || round.over) return; view.shake = 1; flash(HOT, 0.45); e.attacked(kind, from.name); }, 500);
+  setTimeout(() => { if (engine !== e || e.dead || round.over) return; if (!e.resting) { view.shake = 1; flash(HOT, 0.45); } e.attacked(kind, from.name); }, 500);
 }
 function hearts(n) { const f = document.createDocumentFragment(); for (let i = 0; i < LIVES; i++) f.append(el('i', i < n ? '' : 'gone')); return f; }
 function paintLives() { $('lives').replaceChildren(hearts(engine.lives)); $('lives').setAttribute('aria-label', engine.lives + ' lives left'); }
@@ -117,7 +152,7 @@ function hurt() {
   paintLives(); $('lives').children[engine.lives].classList.add('now'); view.shake = 1.5; sfx.hurt(); buzz([120, 50, 120]); flash(RED, 0.6); crack(0.4);
   note(engine.lives === 1 ? 'Last life' : engine.lives + ' lives left', 'bad'); tell();
 }
-function tell() { if (round.bot) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1) }); }
+function tell() { if (round.bot) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1), w: engine.round }); }
 function die(k) {
   paintLives(); round.death = engine.t; round.killer = k; view.release(); view.live = false; view.fx = {}; $('fog').className = ''; body.classList.remove('glitch'); view.shake = 2.2; view.off = true; view.danger = 0; view.speed = 3; sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); $('cracks').replaceChildren(); crack(0.85); body.classList.add('dead'); engineHum(0);
   if (!round.bot) room?.send('dead', { r: round.id, t: engine.t }, true);
@@ -136,7 +171,7 @@ function settle() {
   const up = [...round.rivals.values()].filter(r => r.alive).length, me = !engine.dead, q = round;
   if (up + (me ? 1 : 0) > 1) { if (!me) setTimeout(() => round === q && !q.over && result(false), 1700); return; }
   // Last one flying. If I fell too, wait a moment: the other may have fallen first.
-  if (me) { round.over = true; view.release(); view.live = false; setTimeout(() => round === q && result(true), 1300); } else setTimeout(() => { if (round === q && !q.over) { q.over = true; result(true); } }, 1700);
+  if (me) { round.over = true; endRest(); view.release(); view.live = false; setTimeout(() => round === q && result(true), 1300); } else setTimeout(() => { if (round === q && !q.over) { q.over = true; result(true); } }, 1700);
 }
 function ranks(final) {
   const q = round, rows = [{ id: room?.id || '', name: 'You', me: true, color: q.color, alive: !engine.dead, t: engine.t }, ...q.rivals.values()].sort((a, b) => b.alive - a.alive || (a.alive ? b.lives - a.lives : b.t - a.t) || (a.id < b.id ? -1 : 1));
@@ -146,6 +181,7 @@ function ranks(final) {
 }
 const nth = n => n + (['th', 'st', 'nd', 'rd'][n > 3 ? 0 : n]);
 function result(final) {
+  endRest();
   const q = round, rows = ranks(final), won = final && rows[0].me;
   const best = Math.max(+store.get('Best') || 0, engine.t); store.set('Best', best);
   $('result').className = 'sheet ' + (won ? 'won' : 'lost'); $('verdict').textContent = won ? 'You win' : 'You are out';
@@ -186,12 +222,14 @@ function step(now) {
   // After a pause (a phone call, another tab) the missed time still counts, in small steps.
   for (let left = Math.min(dt, 60); left > 0 && round && !round.ended; left -= 0.05) {
     const d = Math.min(0.05, left);
+    if (engine.resting) { if (!round.over) restTick(d); continue; }
     if (!engine.dead && !round.over) engine.tick(d);
-    if (round?.bot && !round.over) round.bot.tick(d);
+    if (round?.bot && !round.over && !engine.resting) round.bot.tick(d);
   }
   if (!round || !engine) return dt;
-  if (!engine.dead && !round.over) {
-    $('clock').textContent = time(engine.t); view.speed = 14 + 55 * (1 - Math.exp(-engine.t / 60));
+  if (engine.resting && !round.over) paintRest();
+  else if (!engine.dead && !round.over) {
+    paintClock(); view.speed = 14 + 55 * (1 - Math.exp(-engine.t / 60));
     let least = 9; for (const k of engine.tasks) if (k.source !== 'gold') least = Math.min(least, k.left);
     view.danger = least < 2.6 ? 1 - least / 2.6 * 0.6 : 0;
     if (least < 2.6 && now > nextTick) { sfx.tick(least < 1.2); nextTick = now + (least < 1.2 ? 130 : 260); }
@@ -233,7 +271,8 @@ function heard(type, m) {
   }
   if (!round || round.bot || m.r !== round.id) return;
   const r = round.rivals.get(m.f); if (!r) return;
-  if (type === 'st' && r.alive) { r.seenT = Math.max(r.seenT || 0, +m.t || 0); rivalLoad(r, +m.n || 0, Math.max(0, Math.min(1, +m.u || 0)), Number.isInteger(m.l) ? m.l : LIVES); }
+  if (type === 'st' && r.alive) { r.seenT = Math.max(r.seenT || 0, +m.t || 0); r.ready = Math.max(r.ready, +m.w || 0); rivalLoad(r, +m.n || 0, Math.max(0, Math.min(1, +m.u || 0)), Number.isInteger(m.l) ? m.l : LIVES); }
+  if (type === 'rdy') r.ready = Math.max(r.ready, +m.w || 0);
   if (type === 'atk' && m.to === room.id) hit(m.a, r);
   if (type === 'dead') rivalDead(m.f, +m.t || 0);
 }
@@ -253,7 +292,7 @@ function lobby() {
   const l = room.list(), lead = l[0].me, flying = l.some(p => p.playing && !p.me), full = l.findIndex(p => p.me) >= SEATS, ready = l.length > 1 && !flying && room.online;
   $('players').replaceChildren(...l.map((p, i) => { const li = el('li'), dot = el('i'), b = el('b', '', p.name || '…'); b.dir = 'auto'; dot.style.background = HULLS[i] || '#555'; li.append(dot, b, el('span', '', p.me ? 'you' : p.playing ? 'flying' : i >= SEATS ? 'no seat' : '')); return li; }));
   $('players').classList.toggle('many', l.length > 4);
-  const text = !room.online ? 'Connecting…' : full ? `This room is full (${SEATS} pilots).` : l.length < 2 ? (room.other === 'older' ? 'Someone here has an older version of the game. Ask them to close it and open it again.' : room.other ? 'Your game is an older version. Close it and open it again.' : `Waiting for others. Up to ${SEATS} pilots can join.`) : flying ? 'Others are still flying. Next round soon.' : lead ? (l.length < SEATS ? `${l.length} pilots are here. Start, or wait for more.` : '') : `Waiting for ${l[0].name} to start.`;
+  const text = !room.online ? 'Connecting…' : full ? `This room is full (${SEATS} pilots).` : l.length < 2 ? (room.other === 'older' ? 'Someone here has an older version of the game. Ask them to close it and open it again.' : room.other ? 'Your game is an older version. Close it and open it again.' : `Waiting for others. Up to ${SEATS} pilots can join.`) : flying ? 'Others are still flying. Next game soon.' : lead ? (l.length < SEATS ? `${l.length} pilots are here. Start, or wait for more.` : '') : `Waiting for ${l[0].name} to start.`;
   $('lobbynote').textContent = text; $('start').hidden = !lead; $('start').disabled = !ready;
   $('wait').textContent = text; $('again').hidden = !lead; $('again').disabled = !ready;
 }

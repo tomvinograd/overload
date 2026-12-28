@@ -14,7 +14,7 @@ await b.waitForFunction(() => document.querySelectorAll('#players li').length > 
 const calm = p => p.evaluate(() => overload.engine.calm());
 await a.click('#start'); for (const p of t.pages) await scr(p, 'play'); await wait(3300); for (const p of t.pages) await calm(p); step('flying');
 // Tom does a special task; exactly one attack arrives at exactly one rival
-await a.evaluate(() => { const e = overload.engine; const k = e.make('knob', 'gold', { attack: 'wheel' }); e.set('knob', k.want); }); const s = Date.now();
+await a.evaluate(() => { const e = overload.engine; const k = e.make('knob', 'gold', { attack: 'leak' }); e.set('knob', k.want); }); const s = Date.now();
 await Promise.any(t.pages.slice(1).map(p => p.waitForFunction(() => overload.engine.tasks.some(k => k.source === 'attack'), { timeout: 8000, polling: 20 }))); step('attack arrived after ' + (Date.now() - s) + ' ms, half a second of it is the flight');
 await wait(2500); let got = 0; for (const p of t.pages) got += await p.evaluate(() => overload.engine.tasks.filter(k => k.source === 'attack').length); assert.equal(got, 1);
 for (const p of t.pages) await calm(p);
@@ -22,6 +22,13 @@ for (const p of t.pages) await calm(p);
 await b.evaluate(() => { overload.engine.make('knob', 'normal').left = 0.01; }); await b.waitForFunction(() => overload.engine.lives === 2 && document.querySelectorAll('#lives .gone').length === 1); assert.equal(await scr(b, 'play').then(() => 1), 1);
 for (const p of t.pages) if (p !== b) await p.waitForFunction(() => [...overload.round.rivals.values()].filter(r => r.lives === 2).length === 1, { timeout: 3000 }); step('one miss: a life less, seen by all, still flying');
 if (n > 2) { await wait(500); await a.screenshot({ path: 'tests/out/duel' + n + '.png' }); const col = await Promise.all(t.pages.map(p => p.evaluate(() => [...overload.round.rivals.values()].map(r => r.name + r.color)))); assert.equal(new Set(col.flat()).size, n); }
+// the break: one picks, the others are waited for, then all start together with their own picks
+await Promise.all(t.pages.map(p => p.evaluate(() => { overload.engine.roundLeft = 0.01; }))); for (const p of t.pages) await p.waitForFunction(() => 'rest' in document.body.dataset);
+await a.click('[data-pick=blackout]'); await wait(700); assert.match(await txt(a, '#restnote'), /Waiting for/); for (const p of t.pages.slice(1)) { await p.click('[data-pick=surge]'); await p.click('[data-pick=virus]'); } const r0 = Date.now();
+for (const p of t.pages) await p.waitForFunction(() => overload.engine.round === 2 && !overload.engine.resting && !('rest' in document.body.dataset), { timeout: 4000 }); assert.deepEqual(await Promise.all(t.pages.map(p => p.evaluate(() => overload.engine.plan))), t.pages.map((_, i) => i ? 'virus' : 'blackout')); step('break: all picked, next round after ' + (Date.now() - r0) + ' ms'); for (const p of t.pages) await calm(p);
+// somebody does not pick: the time runs out by itself; an attack during the break comes after it
+await Promise.all(t.pages.map(p => p.evaluate(() => { overload.engine.roundLeft = 0.01; }))); await wait(300); await b.evaluate(() => { const o = overload, r = [...o.round.rivals.values()][0]; r.alive && o.room.on('atk', { f: r.id, r: o.round.id, to: o.room.id, a: 'blackout' }); }); await Promise.all(t.pages.map(p => p.evaluate(() => { overload.round.rest = 0.4; })));
+await b.waitForFunction(() => overload.engine.round === 3 && overload.engine.tasks.filter(k => k.source === 'attack').length === 2, { timeout: 4000 }); assert.equal(await b.evaluate(() => overload.engine.plan), 'virus'); step('no pick keeps the last one; an attack waited for the round'); for (const p of t.pages) await calm(p);
 const fall = p => p.evaluate(() => { const e = overload.engine; e.lives = 1; e.make('knob', 'normal').left = 0.01; });
 for (const [i, p] of rest.entries()) { await fall(p); await scr(p, 'result'); await wait(200); assert.equal((await p.$$('#ranks .hearts')).length, n - 1 - i); assert.match(await txt(p, '#why'), new RegExp('You came ' + (n - i) + '.. of ' + n)); assert.equal(await a.evaluate(() => document.body.dataset.screen), 'play'); step(names[i + 2] + ' is out, ' + (n - 1 - i) + ' go on'); }
 if (n > 2) await c.screenshot({ path: 'tests/out/watch' + n + '.png' });

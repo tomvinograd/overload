@@ -3,7 +3,7 @@
 // Messages are encrypted with a key made from the room number.
 export const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder();
-const VERSION = 2;   // 2: lives, loose parts, up to 8 pilots
+const VERSION = 3;   // 3: rounds with a break, attacks picked by level
 
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 function packet(type, body) {

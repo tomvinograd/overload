@@ -11,17 +11,25 @@ const BASE = { knob: 9, throttle: 8, slider: 8, switches: 9, seq: 10, wheel: 10,
 // No matter how fast it gets, a task never has less than this.
 const FLOOR = { knob: 2.2, throttle: 1.9, slider: 1.9, switches: 2.4, seq: 3, wheel: 3.2, mash: 3, hold: 3.6, plug: 2.1, rocks: 3.4, fix: 2.6 };
 
-// Special tasks send one of these to the rival: a task, and trouble in the cockpit.
+// A game is rounds of tasks with a break between them. In the break each pilot picks one attack for the next round.
+// Its level says how hard the optional tasks are that send it: harder ones send worse trouble.
+export const ROUND_SECONDS = 20;
+export const LEVEL_NAMES = ['Easy', 'Medium', 'Hard'];
 export const ATTACKS = {
-  rocks: { name: 'Rock storm', fx: 'shake' },
-  switches: { name: 'Short circuit', fx: 'dark' },
-  wheel: { name: 'Steam leak', fx: 'fog' },
-  seq: { name: 'Virus', fx: 'glitch' },
-  button: { name: 'Overheating', fx: 'shake' },
-  knob: { name: 'Power surge', fx: 'dark' },
-  plug: { name: 'Signal loss', fx: 'glitch' },
-  fix: { name: 'Hull breach', fx: 'shake' },
+  jam: { level: 1, name: 'Radio jam', hint: '1 quick task', gives: ['slider'] },
+  surge: { level: 1, name: 'Power surge', hint: '1 quick task', gives: ['knob'] },
+  rocks: { level: 1, name: 'Rock storm', hint: '2 rocks to shoot', gives: ['rocks'] },
+  virus: { level: 2, name: 'Virus', hint: '1 long task, cards jump', gives: ['seq'], fx: 'glitch' },
+  leak: { level: 2, name: 'Steam leak', hint: '1 long task in fog', gives: ['wheel'], fx: 'fog' },
+  breach: { level: 2, name: 'Hull breach', hint: 'A part breaks off', gives: ['fix'], fx: 'shake' },
+  blackout: { level: 3, name: 'Blackout', hint: '2 tasks in the dark', gives: ['switches', 'plug'], fx: 'dark' },
+  meltdown: { level: 3, name: 'Meltdown', hint: '2 long tasks in fog', gives: ['button', 'wheel'], fx: 'fog' },
+  breakup: { level: 3, name: 'Break-up', hint: '2 parts break off', gives: ['fix', 'fix'], fx: 'shake' },
 };
+export const DEFAULT_ATTACK = 'jam';
+// Controls whose tasks can be optional at each level.
+const OPTIONAL = [['knob', 'throttle', 'slider', 'plug', 'switches'], ['switches', 'seq', 'wheel', 'button', 'rocks'], ['seq', 'wheel', 'button', 'rocks']];
+const GOLD_TIME = [1.3, 1.25, 1.2];
 export const FX_SECONDS = 6;
 
 export function pace(t) {
@@ -31,7 +39,7 @@ export function pace(t) {
     every: 1.25 + 2.9 * Math.exp(-t / 65),
     cap: Math.min(7, 2 + Math.floor(t / 22)),
     mult,
-    goldEvery: 9 + 3 * Math.exp(-t / 60),
+    goldEvery: 6.5 + 1.5 * Math.exp(-t / 60),
     breakEvery: 6 + 6 * Math.exp(-t / 50),
   };
 }
@@ -45,7 +53,8 @@ export class Engine {
     this.on = on; this.rnd = rnd;
     this.t = 0; this.dead = false; this.lives = LIVES; this.tasks = []; this.waiting = []; this.fx = {};
     this.done = 0; this.sent = 0; this.ids = 0;
-    this.nextSpawn = 0.2; this.nextGold = 6; this.nextBreak = 8; this.last = null;
+    this.nextSpawn = 0.2; this.nextGold = 1e9; this.nextBreak = 8; this.last = null;
+    this.round = 1; this.roundLeft = ROUND_SECONDS; this.resting = false; this.plan = null;     // plan: the attack picked for this round
     this.held = {};
     this.ctl = { knob: this.int(0, 9), throttle: this.int(1, 5), slider: this.int(1, 8), switches: this.int(0, 15), plug: this.int(0, 3) };
   }
@@ -55,11 +64,11 @@ export class Engine {
   free() { return CONTROLS.filter(c => !this.busy(c)); }
 
   make(control, source, extra = {}) {
-    const lvl = Math.min(1, this.t / 100), hard = source === 'normal' ? 0 : 1;
+    const lvl = Math.min(1, this.t / 100), level = ATTACKS[extra.attack]?.level || 1, hard = source === 'gold' ? level - 1 : source === 'attack' && level > 1 ? 1 : 0;
     const k = { id: ++this.ids, control, kind: control, source, prog: 0, ...extra };
     if (k.fix) { k.kind = 'fix'; k.part = control === 'switches' || control === 'seq' ? this.int(0, 3) : 0; }
     else this.demand(k, control, lvl, hard);
-    k.total = k.left = seconds(k.kind, this.t, source === 'gold' ? 1.15 : source === 'attack' ? 1.1 : 1);
+    k.total = k.left = seconds(k.kind, this.t, source === 'gold' ? GOLD_TIME[level - 1] : source === 'attack' ? 1.1 : 1);
     this.tasks.push(k); this.last = control;
     this.on('task', k);
     return k;
@@ -75,7 +84,7 @@ export class Engine {
     }
     if (control === 'seq') {
       const n = 3 + hard + (lvl > 0.6 ? 1 : 0);
-      k.want = Array.from({ length: n }, () => this.int(0, 3));
+      k.want = Array.from({ length: Math.min(n, 5) }, () => this.int(0, 3));
     }
     if (control === 'wheel') k.want = 2 + hard + (lvl > 0.6 ? 1 : 0);
     if (control === 'button') {
@@ -85,31 +94,42 @@ export class Engine {
     if (control === 'rocks') k.want = 2 + hard * 2 + (lvl > 0.5 ? 1 : 0);
   }
 
-  pick(parts) {
-    const f = this.free().filter(c => !parts || c in PARTS), g = f.filter(c => c !== this.last);
+  pick(among) {
+    const f = this.free().filter(c => !among || among.includes(c)), g = f.filter(c => c !== this.last);
     const from = g.length ? g : f;
     return from.length ? from[this.int(0, from.length - 1)] : null;
   }
 
   attacked(kind, from) {
     if (this.dead) return;
-    if (!ATTACKS[kind]) kind = 'rocks';
-    this.fx[ATTACKS[kind].fx] = FX_SECONDS;
-    this.on('fx', ATTACKS[kind].fx);
-    this.waiting.push({ attack: kind, from });
-    this.unload();
+    if (!Object.hasOwn(ATTACKS, kind)) kind = DEFAULT_ATTACK;
+    const a = ATTACKS[kind]; a.gives.forEach((give, i) => this.waiting.push({ attack: kind, from, give, fx: i ? null : a.fx }));
+    if (!this.resting) this.unload();       // what comes in the break waits for the next round
   }
   unload() {
     while (this.waiting.length) {
-      const w = this.waiting[0];
-      let control = w.attack === 'fix' ? this.pick(true) : w.attack;
+      const w = this.waiting[0], fix = w.give === 'fix';
+      let control = fix ? this.pick(Object.keys(PARTS)) : w.give;
       const there = control && this.busy(control);
       if (there && there.source === 'attack') control = this.pick();
       else if (there) this.drop(there);
       if (!control) return;
       this.waiting.shift();
-      this.make(control, 'attack', w.attack === 'fix' ? { ...w, fix: true } : w);
+      if (w.fx) { this.fx[w.fx] = FX_SECONDS; this.on('fx', w.fx); }
+      this.make(control, 'attack', { attack: w.attack, from: w.from, fix });
     }
+  }
+  // The round is over: the console is cleared, but attacks that were not dealt with come back in the next one.
+  rest() {
+    this.resting = true;
+    for (const k of [...this.tasks]) { this.drop(k); if (k.source === 'attack') this.waiting.push({ attack: k.attack, from: k.from, give: k.fix ? 'fix' : k.control }); }
+    for (const f in this.fx) { delete this.fx[f]; this.on('fxend', f); }
+    this.on('rest');
+  }
+  next(plan) {
+    if (!this.resting) return;
+    this.plan = Object.hasOwn(ATTACKS, plan) ? plan : DEFAULT_ATTACK; this.round++; this.roundLeft = ROUND_SECONDS; this.resting = false;
+    this.nextSpawn = 0.5; this.nextGold = 1.6; this.nextBreak = Math.max(3, Math.min(this.nextBreak, 8)); this.on('round');
   }
   drop(k) { this.tasks = this.tasks.filter(x => x !== k); this.on('gone', k); }
 
@@ -133,8 +153,9 @@ export class Engine {
   }
 
   tick(dt) {
-    if (this.dead) return;
+    if (this.dead || this.resting) return;
     this.t += dt;
+    if ((this.roundLeft -= dt) <= 0) { this.rest(); return; }
     for (const f in this.fx) if ((this.fx[f] -= dt) <= 0) { delete this.fx[f]; this.on('fxend', f); }
     for (const k of [...this.tasks]) {
       if (k.kind === 'hold') {
@@ -158,13 +179,13 @@ export class Engine {
       } else this.nextSpawn = 0.3;
     }
     if ((this.nextBreak -= dt) <= 0) {
-      const c = this.tasks.filter(k => k.source !== 'gold').length < p.cap && this.pick(true);
+      const c = this.tasks.filter(k => k.source !== 'gold').length < p.cap && this.pick(Object.keys(PARTS));
       if (c) { this.make(c, 'normal', { fix: true }); this.nextBreak = p.breakEvery * (0.8 + this.rnd() * 0.4); this.nextSpawn = Math.max(this.nextSpawn, p.every * 0.6); } else this.nextBreak = 0.5;
     }
     if ((this.nextGold -= dt) <= 0) {
-      const c = !this.tasks.some(k => k.source === 'gold') && this.pick();
-      if (c) { const names = Object.keys(ATTACKS); this.make(c, 'gold', { attack: names[this.int(0, names.length - 1)] }); }
-      this.nextGold = p.goldEvery;
+      const c = this.plan && !this.tasks.some(k => k.source === 'gold') && this.pick(OPTIONAL[ATTACKS[this.plan].level - 1]);
+      if (c) this.make(c, 'gold', { attack: this.plan });
+      this.nextGold = c ? p.goldEvery : 0.7;
     }
   }
 
@@ -182,7 +203,7 @@ export class Engine {
   attach(k) { if (!this.dead && k.kind === 'fix' && this.tasks.includes(k)) this.finish(k); }
   rock() { const k = this.busy('rocks'); if (k && ++k.prog >= k.want) this.finish(k); }
 
-  calm() { this.nextSpawn = this.nextGold = this.nextBreak = 1e9; for (const k of [...this.tasks]) this.drop(k); }
+  calm() { this.roundLeft = this.nextSpawn = this.nextGold = this.nextBreak = 1e9; for (const k of [...this.tasks]) this.drop(k); }
 
   load() {
     const must = this.tasks.filter(k => k.source !== 'gold');
@@ -196,14 +217,16 @@ export class Bot {
   constructor(level, on = () => {}, rnd = Math.random) {
     this.hand = LEVELS[level]; this.on = on; this.rnd = rnd;
     this.t = 0; this.dead = false; this.lives = LIVES; this.q = []; this.job = null;
-    this.nextSpawn = 0.5; this.nextGold = 7;
+    this.nextSpawn = 0.5; this.nextGold = 1e9; this.plan = null; this.level = Object.keys(LEVELS).indexOf(level) + 1;
   }
-  add(source) {
+  add(source, level = 1) {
     const kinds = Object.keys(BASE), kind = kinds[Math.floor(this.rnd() * kinds.length)];
-    const s = seconds(kind, this.t, source === 'gold' ? 1.15 : source === 'attack' ? 1.1 : 1);
-    this.q.push({ source, left: s, total: s, work: this.hand * (0.6 + this.rnd() * 0.8) * (source === 'normal' ? 1 : 1.3) });
+    const s = seconds(kind, this.t, source === 'gold' ? GOLD_TIME[level - 1] : source === 'attack' ? 1.1 : 1);
+    this.q.push({ source, left: s, total: s, work: this.hand * (0.6 + this.rnd() * 0.8) * (source === 'normal' ? 1 : source === 'gold' ? [1, 1.3, 1.6][level - 1] : level > 1 ? 1.3 : 1) });
   }
-  attacked() { if (!this.dead) { this.add('attack'); this.slow = FX_SECONDS; } }
+  attacked(kind) { if (this.dead) return; const a = ATTACKS[kind]; for (const _ of a.gives) this.add('attack', a.level); if (a.fx) this.slow = FX_SECONDS; }
+  rest() { this.q = this.q.filter(k => k.source === 'attack'); for (const k of this.q) k.left = k.total; this.job = null; }
+  next() { const l = Object.keys(ATTACKS).filter(a => ATTACKS[a].level === this.level); this.plan = l[Math.floor(this.rnd() * l.length)]; this.nextSpawn = 0.5; this.nextGold = 1.6; }
   tick(dt) {
     if (this.dead) return;
     this.t += dt; if (this.slow > 0) this.slow -= dt;
@@ -215,7 +238,7 @@ export class Bot {
     }
     if (this.job && (this.job.work -= dt * (this.slow > 0 ? 0.8 : 1)) <= 0) {
       const k = this.job; this.q = this.q.filter(x => x !== k); this.job = null;
-      if (k.source === 'gold') { const n = Object.keys(ATTACKS); this.on('attack', n[Math.floor(this.rnd() * n.length)]); }
+      if (k.source === 'gold') this.on('attack', this.plan);
       if (!this.q.length) this.nextSpawn = Math.min(this.nextSpawn, 0.35);
     }
     for (const k of [...this.q]) if ((k.left -= dt) <= 0) {
@@ -228,7 +251,7 @@ export class Bot {
     }
     const p = pace(this.t);
     if ((this.nextSpawn -= dt) <= 0) { if (this.q.length < p.cap) this.add('normal'); this.nextSpawn = p.every * (0.8 + this.rnd() * 0.4); }
-    if ((this.nextGold -= dt) <= 0) { if (!this.q.some(k => k.source === 'gold')) this.add('gold'); this.nextGold = p.goldEvery; }
+    if ((this.nextGold -= dt) <= 0) { if (this.plan && !this.q.some(k => k.source === 'gold')) this.add('gold', ATTACKS[this.plan].level); this.nextGold = p.goldEvery; }
   }
   load() {
     const must = this.q.filter(k => k.source !== 'gold');
