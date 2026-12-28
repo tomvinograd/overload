@@ -377,9 +377,13 @@ paintInstall();
 if (web && 'serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; let fresh = false;
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A game left open in the background looks for a new version when it comes back, and every few minutes.
+  let asked = Date.now(); const ask = () => { if (Date.now() - asked < 15000) return; asked = Date.now(); navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); }); addEventListener('pageshow', ask); setInterval(ask, 300000);
+  $('update').onclick = () => { store.set('Name', $('name').value.trim().slice(0, 12)); location.reload(); };
   // A new version came in: move to it, but never in the middle of a game or a room, or while typing.
   const move = () => { if (fresh && !room && !round && body.dataset.screen === 'menu' && !document.activeElement?.matches('input')) location.reload(); };
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; move(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; $('update').hidden = false; move(); } });
   setInterval(move, 3000);
 }
 
