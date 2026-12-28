@@ -1,7 +1,7 @@
 import { open, wait } from './lib.mjs';
 const S = { desk: [1440, 810], land: [800, 360, 1], port: [393, 851, 1] }, only = process.argv[2];
 const t = await open([S[only]]), p = t.pages[0], shot = n => p.screenshot({ path: `tests/out/${only}-${n}.png` });
-await wait(500); await shot('menu'); await p.click('[data-level=normal]'); await wait(3600);
+await wait(500); await shot('menu'); await p.click('#computer'); await p.click('[data-level=normal]'); await wait(3600);
 await p.evaluate(() => { const e = overload.engine; e.calm(); e.make('knob', 'normal'); e.make('wheel', 'normal', { fix: true }); e.make('switches', 'normal'); e.make('rocks', 'attack', { attack: 'meltdown', from: 'Dana' }); e.make('seq', 'gold', { attack: 'leak' }); });
 await wait(1300); await shot('play');
 console.log(only, 'fps ratio', await p.evaluate(() => [Math.round(1 / overload.view.avg), overload.view.ratio].join()));

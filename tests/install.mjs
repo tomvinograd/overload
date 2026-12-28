@@ -5,7 +5,7 @@ const cdp = await p.createCDPSession(), m = await cdp.send('Page.getAppManifest'
 const bad = await cdp.send('Page.getInstallabilityErrors'); console.log('installability problems:', JSON.stringify(bad.installabilityErrors));
 await p.waitForFunction(() => navigator.serviceWorker.controller, { timeout: 15000 }); await wait(500);
 for (const [x, n] of [[p, 'p'], [l, 'l']]) { await x.evaluate(() => { document.querySelector('#install').hidden = false; }); await x.screenshot({ path: `tests/out/install-${n}.png` }); console.log(n, 'menu scrolls:', await x.$eval('#menu', e => e.scrollHeight > e.clientHeight + 1)); }
-await p.setOfflineMode(true); await p.reload(); await p.waitForFunction('window.overload', { timeout: 10000 }); await p.click('[data-level=easy]'); await wait(3600); assert(await p.evaluate(() => overload.engine.t > 0)); console.log('opens and plays with no network'); await p.setOfflineMode(false);
+await p.setOfflineMode(true); await p.reload(); await p.waitForFunction('window.overload', { timeout: 10000 }); await p.click('#computer'); await p.click('[data-level=easy]'); await wait(3600); assert(await p.evaluate(() => overload.engine.t > 0)); console.log('opens and plays with no network'); await p.setOfflineMode(false);
 if (!url) { // a new version arrives during a round
   let undo = () => {}; const sw = readFileSync('docs/sw.js', 'utf8'); try { const page = readFileSync('docs/index.html', 'utf8'), hash = sw.match(/overload-(\w+)/)[1];
     const stuck = () => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).catch(() => {}));

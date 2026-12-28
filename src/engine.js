@@ -88,7 +88,7 @@ export class Engine {
     }
     if (control === 'wheel') k.want = 2 + hard + (lvl > 0.6 ? 1 : 0);
     if (control === 'button') {
-      k.kind = this.rnd() < 0.6 ? 'mash' : 'hold';
+      if (k.kind === 'button') k.kind = this.rnd() < 0.6 ? 'mash' : 'hold';
       k.want = k.kind === 'mash' ? 7 + hard * 3 + Math.round(lvl * 3) : 1.5 + hard * 0.5;
     }
     if (control === 'rocks') k.want = 2 + hard * 2 + (lvl > 0.5 ? 1 : 0);
@@ -164,7 +164,7 @@ export class Engine {
         // Passing over the right place is not enough: let go there, or stay a moment.
         if (this.ctl[k.control] === k.want) { k.rest = (k.rest || 0) + dt; if (!this.held[k.control] || k.rest > 0.3) { this.finish(k); continue; } } else k.rest = 0;
       }
-      k.left -= dt;
+      if (!k.free) k.left -= dt;
       if (k.left <= 0) {
         if (k.source === 'gold') this.drop(k);
         else { this.miss(k); if (this.dead) return; }
@@ -208,6 +208,56 @@ export class Engine {
   load() {
     const must = this.tasks.filter(k => k.source !== 'gold');
     return { n: must.length, u: must.reduce((m, k) => Math.min(m, k.left / k.total), 1) };
+  }
+}
+
+// Practice, alone: nobody attacks, and a miss costs nothing.
+// learn: every task in turn, first without a timer, then with one. one: the control picked by hand, again and again, faster while
+// it goes well. all: like a real flight; a miss makes it slower.
+export const LESSONS = ['knob', 'throttle', 'slider', 'switches', 'seq', 'wheel', 'mash', 'hold', 'plug', 'rocks', 'fix'];
+export class Practice extends Engine {
+  constructor(mode, on, rnd) {
+    super(on, rnd); this.mode = mode; this.roundLeft = Infinity; this.gap = 0.4;
+    this.step = 0; this.only = null; this.turns = 0; this.speed = {}; this.over = false;
+    this.row = 0; this.bestRow = 0; this.missed = 0; this.misses = {};
+  }
+  choose(control) {
+    // A press beside a loose part is a missed grab, not a wish for rocks.
+    if (this.mode !== 'one' || control === this.only || (control === 'rocks' && this.tasks.some(k => k.fix))) return;
+    for (const k of [...this.tasks]) this.drop(k);
+    this.only = control; this.turns = 0; this.gap = 0.5; this.on('chosen', control);
+  }
+  give() {
+    if (this.mode === 'learn') {
+      const kind = LESSONS[this.step >> 1], free = this.step % 2 === 0;
+      if (kind === 'fix') this.make(this.pick(Object.keys(PARTS)), 'normal', { fix: true, free });
+      else this.make(kind === 'mash' || kind === 'hold' ? 'button' : kind, 'normal', { kind, free });
+      return;
+    }
+    const c = this.only, fix = c in PARTS && ++this.turns % 4 === 0; this.t = this.speed[c] || 0;
+    this.make(c, 'normal', { fix, free: !(c in this.speed) });
+  }
+  finish(k) {
+    this.bestRow = Math.max(this.bestRow, ++this.row); this.gap = 0.55;
+    if (this.mode === 'one') this.speed[k.control] = Math.min(160, (this.speed[k.control] || 0) + 6);
+    super.finish(k);
+    if (this.mode === 'learn' && ++this.step >= LESSONS.length * 2) { this.over = true; this.on('learned'); }
+  }
+  miss(k) {
+    this.missed++; this.row = 0; this.gap = 0.9; this.misses[k.kind] = (this.misses[k.kind] || 0) + 1;
+    this.drop(k);
+    for (const o of this.tasks) o.left = Math.max(o.left, Math.min(MERCY, o.total));
+    this.nextSpawn = Math.max(this.nextSpawn, 1);
+    if (this.mode === 'learn') this.step--;          // once more without the timer
+    if (this.mode === 'one') this.speed[k.control] = Math.max(0, (this.speed[k.control] || 0) - 15);
+    if (this.mode === 'all') this.t *= 0.6;
+    this.on('slip', k);
+  }
+  tick(dt) {
+    if (this.over) return;
+    if (this.mode === 'all') { super.tick(dt); return; }
+    const t = this.t; this.nextSpawn = this.nextBreak = this.nextGold = 1e9; super.tick(dt); this.t = t;
+    if (!this.over && !this.tasks.length && (this.mode === 'learn' || this.only) && (this.gap -= dt) <= 0) this.give();
   }
 }
 

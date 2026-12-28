@@ -1,4 +1,4 @@
-import { Engine, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
+import { Engine, Practice, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
@@ -18,11 +18,11 @@ await Promise.all([document.fonts.load('700 40px Karantina', 'A1'), document.fon
 let view;
 try {
   view = new Cockpit($('view'), {
-    hold(c, on) { if (!engine) return; if (c === 'part') { sfx.grab(); buzz(10); return; } engine.hold(c, on); if (c === 'button') { on ? sfx.thump() : sfx.click(); if (on) buzz(12); } },
+    hold(c, on) { if (!engine) return; if (c === 'part') { sfx.grab(); buzz(10); return; } if (on) engine.choose?.(c); engine.hold(c, on); if (c === 'button') { on ? sfx.thump() : sfx.click(); if (on) buzz(12); } },
     set(c, v) { if (engine?.set(c, v)) { sfx.click(); buzz(8); } },
-    toggle(i) { engine?.toggle(i); sfx.click(); buzz(10); },
+    toggle(i) { engine?.choose?.('switches'); engine?.toggle(i); sfx.click(); buzz(10); },
     turn(d) { const e = engine; if (!e) return; const a = Math.floor(view.wheelTurn * 1.6); if (a !== view.notch) { view.notch = a; sfx.click(); } e.turn(d); },
-    color(i) { sfx.color(i); buzz(10); engine?.color(i); },
+    color(i) { engine?.choose?.('seq'); sfx.color(i); buzz(10); engine?.color(i); },
     rock() { sfx.laser(); buzz(20); engine?.rock(); },
     attach(k) { sfx.clunk(); engine?.attach(k); },
     sky: aimAt,
@@ -32,8 +32,9 @@ try {
 const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') openHall(); };
 function sill() { const y = (1 - view.limit) / 2 * innerHeight; body.style.setProperty('--sill', y + 'px'); room4rocks(); }
 function room4rocks() {
-  const h = innerHeight, b = body.dataset.screen === 'play' ? Math.max(62, $('cards').getBoundingClientRect().bottom) : 0, names = $('rivals').classList.contains('many') ? $('rivals').offsetHeight : 0, bottom = (1 - view.limit) / 2 * h - names;
+  const h = innerHeight, b = body.dataset.screen === 'play' ? Math.max(62, $('cards').getBoundingClientRect().bottom, $('tip').getBoundingClientRect().bottom) : 0, names = $('rivals').classList.contains('many') ? $('rivals').offsetHeight : 0, bottom = (1 - view.limit) / 2 * h - names;
   body.style.setProperty('--cards', b + 'px'); body.style.setProperty('--mid', (b + bottom) / 2 + 'px'); view.top = Math.min(0.88, 1 - b / h * 2);
+  view.left = $('stop').offsetWidth ? $('stop').getBoundingClientRect().right / innerWidth * 2 - 1 : -1;
   // Many names and many cards: the names fade, so what flies behind them can be seen.
   const thin = names > 0 && bottom - b < 44; $('rivals').classList.toggle('thin', thin); view.floor = thin ? 0 : names / h * 2;
 }
@@ -58,7 +59,7 @@ function addCard(k) {
 function dropCard(k, how) { const q = cards.get(k); if (!q) return; cards.delete(k); q.c.classList.add(how); setTimeout(() => { q.c.remove(); room4rocks(); }, how === 'ok' ? 260 : 230); }
 function paintCards() {
   for (const [k, q] of cards) {
-    const u = Math.max(0, k.left / k.total), late = k.source !== 'gold' && k.left < 2.6; q.i.style.transform = `scaleX(${u})`; q.c.classList.toggle('late', late);
+    const u = Math.max(0, k.left / k.total), late = k.source !== 'gold' && !k.free && k.left < 2.6; q.i.style.transform = `scaleX(${u})`; q.c.classList.toggle('late', late);
     let t = null;
     if (k.kind === 'mash' || k.kind === 'rocks') t = '×' + (k.want - k.prog);
     if (k.kind === 'wheel') t = '×' + Math.max(0, k.want - Math.abs(k.prog)).toFixed(1);
@@ -74,11 +75,11 @@ function begin(rivals, opts) {
   if (round) stopRound();
   endRest(); wake(); engineHum(0.5);
   round = { rivals: new Map(rivals.map(r => [r.id, { ...r, alive: true, lives: LIVES, t: 0, n: 0, u: 1, sent: 0, ready: 0 }])), color: PAPER, ...opts, count: 3.4, over: false, death: 0, target: null };
-  engine = new Engine(event); view.setRivals([...round.rivals.values()]); view.off = false; view.fx = {}; view.danger = 0; body.classList.remove('dead', 'glitch'); $('fog').className = '';
-  $('cards').replaceChildren(); cards.clear(); view.clear(); $('cracks').replaceChildren(); $('cracks').style.opacity = ''; paintLives(); paintRivals(); paintClock(); show('play'); last = performance.now();
+  engine = opts.practice ? new Practice(opts.practice, event) : new Engine(event); if (opts.practice) { body.dataset.practice = opts.practice; round.count = 0.5; } view.setRivals([...round.rivals.values()]); view.off = false; view.fx = {}; view.danger = 0; body.classList.remove('dead', 'glitch'); $('fog').className = '';
+  $('cards').replaceChildren(); cards.clear(); view.clear(); $('cracks').replaceChildren(); $('cracks').style.opacity = ''; paintLives(); paintRivals(); paintClock(); paintTip(); show('play'); last = performance.now();
   try { navigator.wakeLock?.request('screen').then(l => { round ? round.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
-function stopRound() { endRest(); view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
+function stopRound() { endRest(); delete body.dataset.practice; view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
 
 function event(type, k) {
   if (type === 'task' && k.kind === 'fix') { addCard(k); view.addPart(k); view.shake = Math.max(view.shake, 0.6); sfx.snap(); buzz(30); }
@@ -88,6 +89,10 @@ function event(type, k) {
   if (type === 'wrong') { sfx.wrong(); cards.get(k)?.c.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 160 }); }
   if (type === 'fx') { view.fx[k] = true; if (k === 'fog') $('fog').className = 'on'; if (k === 'glitch') body.classList.add('glitch'); }
   if (type === 'fxend') { delete view.fx[k]; if (k === 'fog') $('fog').className = ''; if (k === 'glitch') body.classList.remove('glitch'); }
+  if (type === 'task' || type === 'chosen') paintTip();
+  if (type === 'chosen') for (const c in view.rings) view.ring(c);
+  if (type === 'slip') { sfx.wrong(); buzz([60, 40, 60]); flash(RED, 0.35); note('Too late', 'bad'); }
+  if (type === 'learned') { const q = round; view.release(); view.live = false; setTimeout(() => round === q && report(), 800); }
   if (type === 'rest') startRest();
   if (type === 'hurt') hurt();
   if (type === 'dead') die(k);
@@ -147,12 +152,16 @@ function paintRest() {
   const say = !round.pick ? (left < 5 ? `Time is almost up: ${ATTACKS[fallback()].name}` : '') : slow.length ? `Waiting for ${slow.length > 2 ? slow.length + ' pilots' : slow.join(' and ')}` : 'Here we go';
   if (say !== round.said) $('restnote').textContent = round.said = say;
 }
-function paintClock() { const a = 'Round ' + engine.round, b = String(Math.max(0, Math.min(99, Math.ceil(engine.roundLeft)))); if ($('roundno').textContent !== a) $('roundno').textContent = a; if ($('left').textContent !== b) $('left').textContent = b; }
+function paintClock() {
+  const e = engine, learn = e.mode === 'learn', a = learn ? 'Task' : e.mode ? 'In a row' : 'Round ' + e.round, b = learn ? `${Math.min(LESSONS.length, (e.step >> 1) + 1)}/${LESSONS.length}` : String(e.mode ? e.row : Math.max(0, Math.min(99, Math.ceil(e.roundLeft))));
+  if ($('roundno').textContent !== a) $('roundno').textContent = a; if ($('left').textContent !== b) $('left').textContent = b;
+}
 
 // The rival picked by hand, or else one of those who got the fewest attacks from me.
 function aim() { const up = [...round.rivals.values()].filter(r => r.alive), least = Math.min(...up.map(r => r.sent)), few = up.filter(r => r.sent === least); return up.find(r => r.id === round.target) || few[Math.floor(Math.random() * few.length)]; }
 // A press in the window that met no rock and no part: maybe it was on a rival's name.
 function aimAt(x, y) {
+  if (engine?.mode) { engine.choose('rocks'); return false; }
   if (!round || round.rivals.size < 2) return false;
   for (const r of round.rivals.values()) { const b = r.chip.getBoundingClientRect(); if (r.alive && b.width && x >= b.left - 3 && x <= b.right + 3 && y >= b.top - 2 && y <= b.bottom + 2) { round.target = round.target === r.id ? null : r.id; paintRivals(); sfx.click(); return true; } }
   return false;
@@ -176,7 +185,7 @@ function hurt() {
   paintLives(); $('lives').children[engine.lives].classList.add('now'); view.shake = 1.5; sfx.hurt(); buzz([120, 50, 120]); flash(RED, 0.6); crack(0.4);
   note(engine.lives === 1 ? 'Last life' : engine.lives + ' lives left', 'bad'); tell();
 }
-function tell() { if (round.bot) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1), w: engine.round }); }
+function tell() { if (round.bot || round.practice) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1), w: engine.round }); }
 function die(k) {
   paintLives(); round.death = engine.t; round.killer = k; view.release(); view.live = false; view.fx = {}; $('fog').className = ''; body.classList.remove('glitch'); view.shake = 2.2; view.off = true; view.danger = 0; view.speed = 3; sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); $('cracks').replaceChildren(); crack(0.85); body.classList.add('dead'); engineHum(0);
   if (!round.bot) room?.send('dead', { r: round.id, t: engine.t }, true);
@@ -237,6 +246,8 @@ function rivalLoad(r, n, u, lives) {
 function step(now) {
   let dt = Math.max(0, (now - last) / 1000); last = now;
   if (!round) return dt;
+  // Practice waits while the game is not on the screen.
+  if (round.practice) dt = document.hidden ? 0 : Math.min(dt, 0.25);
   if (round.count > 0) {
     const a = Math.ceil(round.count - 0.4); round.count -= dt; const b = Math.ceil(round.count - 0.4);
     if (a !== b || !$('count').textContent) { $('count').textContent = b > 0 ? b : 'Go'; sfx.count(b <= 0); }
@@ -254,7 +265,7 @@ function step(now) {
   if (engine.resting && !round.over) paintRest();
   else if (!engine.dead && !round.over) {
     paintClock(); view.speed = 14 + 55 * (1 - Math.exp(-engine.t / 60));
-    let least = 9; for (const k of engine.tasks) if (k.source !== 'gold') least = Math.min(least, k.left);
+    let least = 9; for (const k of engine.tasks) if (k.source !== 'gold' && !k.free) least = Math.min(least, k.left);
     view.danger = least < 2.6 ? 1 - least / 2.6 * 0.6 : 0;
     if (least < 2.6 && now > nextTick) { sfx.tick(least < 1.2); nextTick = now + (least < 1.2 ? 130 : 260); }
     if (now > nextBeat) { sfx.beat(0.3); nextBeat = now + 60000 / (92 + 90 * (1 - pace(engine.t).mult)); }
@@ -263,17 +274,56 @@ function step(now) {
   }
   return dt;
 }
-function frame(now) { requestAnimationFrame(frame); const dt = step(now); if (round) paintCards(); view.draw(Math.min(dt, 0.1), engine?.ctl); }
+function frame(now) { requestAnimationFrame(frame); const dt = step(now); if (round) paintCards(); if (engine?.mode === 'one' && !engine.only) for (const c in view.rings) view.ring(c, now % 900 < 550 ? GOLD : undefined); view.draw(Math.min(dt, 0.1), engine?.ctl); }
 // Hidden tabs get no frames; keep the clock honest anyway.
 setInterval(() => { if (document.hidden && round) step(performance.now()); }, 500);
 
-// ---- against the computer ----
 let level = 'normal';
 function solo(l) {
   closeHall();
   level = l; const names = { easy: 'Rookie', normal: 'Pilot', hard: 'Ace' };
   const bot = new Bot(l, (t, x) => { if (!round || round.bot !== bot) return; const r = round.rivals.get('bot'); if (t === 'attack') hit(x, r); if (t === 'dead') rivalDead('bot', x); });
   begin([{ id: 'bot', name: names[l], color: HULLS[0] }], { bot });
+}
+
+// ---- alone: practice, or the computer ----
+const DRAW = {
+  learn: '<path d="M12 6.500C10 5 7 4.500 3 4.500v13c4 0 7 .5 9 2 2-1.500 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.500v13"/>',
+  one: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+  all: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+};
+const drawn = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DRAW[k]}</svg>`;
+function ask(title, why, key, options) {
+  $('choosetitle').textContent = title; $('choosewhy').textContent = why;
+  $('choices').replaceChildren(...options.map(([value, svg, name, text, act]) => { const b = option(svg, name, text, () => { full(); act(value); }); b.dataset[key] = value; return b; }));
+  show('choose'); $('choose').scrollTop = 0;
+}
+const askPractice = () => ask('Practice', 'No rival here, and a miss costs nothing.', 'mode', [
+  ['learn', drawn('learn'), 'Learn the tasks', 'First without a timer', practice],
+  ['one', drawn('one'), 'One task', 'You pick it in the cockpit', practice],
+  ['all', drawn('all'), 'All together', 'A flight that never ends', practice]]);
+const askLevel = () => ask('Your rival', 'You fly against the computer.', 'level', [
+  ['easy', bars(1), 'Easy', 'Rookie takes it slow', solo], ['normal', bars(2), 'Normal', 'Pilot keeps up with you', solo], ['hard', bars(3), 'Hard', 'Ace hardly ever misses', solo]]);
+function practice(mode) { closeHall(); begin([], { practice: mode }); }
+const TIP = {
+  knob: k => `Turn the power knob to ${k.want}`, throttle: k => `Move the thrust lever to ${k.want}`, slider: k => `Slide the radio to ${k.want}`, switches: () => 'Set the switches like on the card',
+  seq: () => 'Press the colors in this order', wheel: k => `Spin the valve ${k.want} times`, mash: k => `Hit the pump ${k.want} times`, hold: () => 'Hold the pump down until it is done', plug: k => `Drag the cable to ${SOCKETS[k.want]}`,
+  rocks: k => `Shoot ${k.want} rocks: touch them`, fix: k => `Drag the ${PARTS[k.control].toLowerCase()} back to its place`,
+};
+function paintTip() {
+  const e = engine, k = e.tasks[0], [b, s] = $('tip').children; if (!e.mode) return;
+  b.textContent = e.mode === 'all' ? '' : k ? TIP[k.kind](k) : e.mode === 'one' && !e.only ? 'Touch a control to practice it' : '';
+  s.textContent = e.mode === 'learn' ? (!k ? '' : k.free ? 'Take your time, there is no timer yet' : 'Now before the time runs out') : e.mode === 'one' ? (e.only ? 'Touch another control to change' : 'For rocks, touch the window') : '';
+  room4rocks();
+}
+function report() {
+  const e = engine, most = [...new Set(Object.keys(e.misses).sort((a, b) => e.misses[b] - e.misses[a]).map(k => NAME[k]))].slice(0, 3);
+  stopRound(); $('cards').replaceChildren(); cards.clear(); for (const c in view.rings) view.ring(c);
+  if (!e.done && !e.missed) { askPractice(); return; }
+  $('reporttitle').textContent = e.over ? 'Well done' : 'Practice over';
+  $('reportwhy').textContent = (e.over ? 'You did every task in time. ' : '') + (most.length ? `Missed most: ${most.join(', ')}.` : 'You missed nothing.');
+  $('p-done').textContent = e.done; $('p-missed').textContent = e.missed; $('p-row').textContent = e.bestRow;
+  if (e.over) sfx.win(); show('report');
 }
 
 // ---- rooms ----
@@ -373,7 +423,8 @@ $('create').onclick = () => { full(); enter(newCode(), true); };
 $('find').onclick = () => { full(); search(); };
 $('stopsearch').onclick = stopSearch;
 $('joinform').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 5) { $('code').value = ''; $('code').placeholder = '5 digits'; $('code').focus(); return; } full(); enter(c, false); };
-document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { full(); myName(); solo(b.dataset.level); });
+$('practice').onclick = askPractice; $('computer').onclick = askLevel; $('more').onclick = askPractice;
+$('chooseback').onclick = $('reporthome').onclick = () => show('menu'); $('stop').onclick = () => { if (round?.practice && !engine.over) report(); };
 $('share').onclick = async () => {
   const web = location.protocol === 'https:', url = location.origin + location.pathname + location.search + '#' + room.code, text = `Fly against me in Overload. Room ${room.code}`;
   try { if (web && navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Overload', text, url }); else { await navigator.clipboard.writeText(web ? url : room.code); $('share').textContent = 'Copied'; setTimeout(() => $('share').textContent = 'Invite a friend', 1500); } } catch { /* closed by the player */ }

@@ -8,7 +8,7 @@ button{cursor:pointer;touch-action:manipulation}
 h1{font:700 clamp(64px,17vmin,120px)/.8 Karantina,Rubik,sans-serif;text-transform:uppercase;color:var(--paper)}
 
 .sheet{position:fixed;inset:0;margin:auto;width:min(420px,100vw - 24px);height:max-content;max-height:calc(100dvh - 16px);overflow:auto;padding:22px 24px;display:none;flex-direction:column;gap:14px;background:#16171cf2;border-radius:10px;touch-action:pan-y}
-[data-screen=menu] #menu,[data-screen=search] #search,[data-screen=lobby] #lobby,[data-screen=result] #result{display:flex}
+[data-screen=menu] #menu,[data-screen=search] #search,[data-screen=lobby] #lobby,[data-screen=result] #result,[data-screen=choose] #choose,[data-screen=report] #report{display:flex}
 [data-rest] #rest{display:flex}[data-rest] #cards,[data-rest] #rivals,[data-rest] #clock,[data-rest] #lives,[data-rest] #mute,[data-rest] #note{visibility:hidden}
 #rest{z-index:4;width:min(460px,100vw - 20px);padding:20px;gap:14px;background:#16171c}
 #rest .top{display:flex;justify-content:space-between;align-items:flex-end}#rest h1{font-size:clamp(56px,16vmin,84px)}#restsec{font:800 34px/1 Rubik;color:#c3bba8;font-variant-numeric:tabular-nums}
@@ -33,7 +33,11 @@ form{display:flex;gap:8px}form button{flex:none;min-width:92px}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo button{font-weight:800}#seeking{grid-column:1/-1;color:var(--gold);font-weight:800}#seeking:empty{display:none}
 #search h1{font-size:clamp(52px,14vmin,84px)}.sweep{height:7px;border-radius:4px;background:#34353c;overflow:hidden}.sweep::before{content:"";display:block;height:100%;width:30%;border-radius:4px;background:var(--gold);animation:sweep 1.5s infinite alternate ease-in-out}
 .solo{display:flex;flex-direction:column;gap:8px;border-top:1px solid #34353c;padding-top:14px}
-.solo div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.solo div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.solo button{font-weight:800}
+#choices{display:grid;gap:10px}#choose h1{font-size:clamp(56px,16vmin,84px)}#report h1{color:var(--gold)}
+#tip,#stop{display:none;position:fixed}[data-screen=play][data-practice] #tip{display:block}[data-screen=play][data-practice] #stop{display:block}[data-practice] #lives,[data-practice] #rivals{display:none}
+#tip{top:calc(78px + var(--safe-t));left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 1px 5px #000,0 0 14px #000}#tip b{display:block;font:800 min(23px,5.6vw)/1.2 Rubik}#tip span{display:block;font-size:16px;margin-top:2px}
+#stop{left:calc(8px + var(--safe-l));bottom:calc(100dvh - var(--sill) + 6px);height:40px;padding:0 16px;background:#16171cd9;font-weight:800;z-index:5}
 .legend{list-style:none;padding:0;display:grid;gap:5px;font-size:14px;color:#c3bba8}
 .legend li{display:flex;align-items:center;gap:10px}.k{width:22px;height:14px;border-radius:3px;background:var(--paper)}.k.gold{background:var(--gold)}.k.attack{background:var(--hot)}
 #roomcode{font:800 clamp(56px,17vmin,84px)/1 Rubik;letter-spacing:.04em;color:var(--gold);user-select:text;-webkit-user-select:text}
@@ -112,6 +116,8 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
   ol li,ol.many li{padding:6px 9px}#result dd{font-size:20px}#result dt{font-size:12px}
   #rest{gap:9px;padding:14px 20px;width:min(640px,100vw - 24px)}#rest h1{font-size:50px}#restwhy{min-height:0}#picks{grid-template-columns:repeat(3,minmax(0,1fr));min-height:138px}#picks:has(.picked){grid-template-columns:1fr}
   .sheet .option{flex-direction:column;justify-content:center;text-align:center;gap:8px;padding:10px 8px;font-size:19px}.option svg{width:40px;height:40px}.option small{font-size:14px}.picked svg{width:64px;height:64px;margin:0}.picked b{font-size:24px}#rest .foot{min-height:36px}
+  #choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-practice=learn] #cards,[data-practice=one] #cards{justify-content:flex-start}#tip{top:calc(9px + var(--safe-t));left:calc(150px + var(--safe-l));text-align:left}#tip b{font-size:20px}#tip span{font-size:15px;margin:0}
   #clock b{font-size:22px}#lives{bottom:calc(100% - var(--sill) + 52px)}
 }
 @media (hover:hover){.sheet button:hover{background:#42434b}.sheet .big:enabled:hover{background:#ffd152}.sheet .quiet:hover{background:none;color:#fff}}

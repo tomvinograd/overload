@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert';
-import { Engine, Bot, ATTACKS, CONTROLS, LEVELS, PARTS, LIVES, ROUND_SECONDS } from '../src/engine.js';
+import { Engine, Practice, LESSONS, Bot, ATTACKS, CONTROLS, LEVELS, PARTS, LIVES, ROUND_SECONDS } from '../src/engine.js';
 const run = (e, s) => { for (let i = 0; i < s * 50; i++) { e.tick(0.02); if (e.resting) e.next('jam'); } };
 const only = c => { const e = new Engine(); e.calm(); return e; };
 
@@ -45,6 +45,19 @@ test('an attack not dealt with comes back after the break, others are cleared', 
 test('harder levels: longer optional tasks, worse attacks', () => {
   for (const c of ['seq', 'wheel', 'rocks']) { const size = a => { const w = only().make(c, 'gold', { attack: a }).want; return w.length || w; }; assert(size('jam') < size('leak') && size('leak') < size('blackout'), c); }
   const n = l => Object.values(ATTACKS).filter(a => a.level === l).map(a => a.gives.length + (a.fx ? 1 : 0)); assert.deepEqual([1, 2, 3].map(l => n(l).join()), ['1,1,1', '2,2,2', '3,3,3']); });
+
+const until = (e, f, s = 5) => { for (let i = 0; i < s * 50 && !f(); i++) e.tick(0.02); assert(f()); };
+test('practice, learn: each task without a timer, then with one; a miss goes back a step', () => {
+  const e = new Practice('learn', () => {}), seen = [];
+  until(e, () => e.tasks.length); for (let i = 0; i < 5000; i++) e.tick(0.02); assert.equal(e.missed, 0); assert.equal(e.tasks.length, 1);
+  e.finish(e.tasks[0]); until(e, () => e.tasks.length); assert(!e.tasks[0].free); until(e, () => e.missed === 1, 30); until(e, () => e.tasks.length); assert(e.tasks[0].free && e.tasks[0].kind === 'knob' && !e.dead);
+  while (!e.over) { until(e, () => e.tasks.length); const k = e.tasks[0]; seen.push(k.kind + (k.free ? '' : '!')); e.finish(k); }
+  assert.deepEqual(seen, LESSONS.flatMap(k => [k, k + '!'])); e.tick(1); assert.equal(e.tasks.length, 0); });
+test('practice, one: the picked control, faster while it goes well, its part breaks off now and then', () => {
+  const e = new Practice('one', () => {}), kinds = [], total = []; e.tick(3); assert.equal(e.tasks.length, 0); e.choose('knob');
+  for (let i = 0; i < 24; i++) { until(e, () => e.tasks.length); const k = e.tasks[0]; assert.equal(k.control, 'knob'); kinds.push(k.kind); if (k.kind === 'knob') total.push(k.total); if (k.fix) { e.choose('rocks'); assert.equal(e.only, 'knob'); } e.finish(k); }
+  assert.equal(kinds.filter(k => k === 'fix').length, 6); assert(total.at(-1) < total[0] * 0.6); until(e, () => e.tasks.length); e.choose('rocks'); until(e, () => e.tasks.length); assert(e.tasks[0].kind === 'rocks' && e.tasks[0].free); });
+test('practice, all: hours of misses end nothing, and there is no break', () => { const e = new Practice('all', () => {}); let most = 0; for (let i = 0; i < 30000; i++) { e.tick(0.02); most = Math.max(most, e.tasks.length); } assert(!e.dead && !e.resting && e.lives === LIVES && e.missed > 50 && most >= 2 && e.t < 200, [e.missed, most, e.t].join()); });
 
 test('length of rounds', () => {
   // A person = the bot with that many seconds per task. Alone, and two of the same against each other.

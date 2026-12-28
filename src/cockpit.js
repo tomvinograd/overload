@@ -307,7 +307,7 @@ export class Cockpit {
         const e = 1 - Math.exp(-dt * 5), x = -0.4 + q.lane * 0.27 + Math.sin(q.t * 0.8 + s) * 0.13;
         // between the cards and the console, whole; when that is too narrow, in the middle
         const half = LOOSE[q.kind][0] * LOOSE[q.kind][1] / q.deep / tan, hi = this.top - half - 0.02, lo = this.limit + half * 0.8 + (this.floor || 0), y = hi > lo ? lo + (0.5 + 0.5 * Math.sin(q.t * 1.1 + s * 2)) * (hi - lo) : (this.top + this.limit) / 2;
-        q.x += (x - q.x) * e; q.y += (y - q.y) * e;
+        q.x += (Math.max(x, (this.left ?? -1) + half / this.cam.aspect + 0.03) - q.x) * e;      // left: where a button ends that would hide it q.y += (y - q.y) * e;
       }
       q.o.position.copy(this.at(q.x, q.y, D)); q.o.scale.setScalar(D / q.deep * LOOSE[q.kind][0] * (q.held ? 1.12 : 1));
       if (q.held) q.o.quaternion.slerp(this.panel.quaternion, 1 - Math.exp(-dt * 12)); else q.o.rotateOnAxis(q.axis, dt * q.spin);
