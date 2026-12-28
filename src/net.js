@@ -63,7 +63,8 @@ export class Room {
     this.beat = setInterval(() => { this.hello(); this.sweep(); }, 1000);
   }
   get online() { return !!this.relays && this.relays.some(r => r.ready); }
-  hello() { this.send('hi', { n: this.name, age: Math.round(performance.now() - this.born), g: this.playing ? 1 : 0 }); }
+  // A quiet one only listens; nobody sees it.
+  hello() { if (!this.quiet) this.send('hi', { n: this.name, age: Math.round(performance.now() - this.born), g: this.playing ? 1 : 0 }); }
   async send(type, body = {}, repeat = false) {
     if (!this.key || this.closed) return;
     const iv = crypto.getRandomValues(new Uint8Array(12));

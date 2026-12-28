@@ -6,6 +6,7 @@ A fast online game for 2 to 8 pilots (or one against the computer). You sit in t
 
 - `docs/index.html` is the whole game in one file. It also runs when opened from disk.
 - `src/engine.js` rules and pace, `src/cockpit.js` 3D view and controls, `src/net.js` rooms, `src/main.js` screens, `src/audio.js` sound.
+- "Find a rival" uses one shared room, the hall: everyone with the menu open hears who is looking, and two who look get a room of their own.
 - Rooms use free public MQTT relays (EMQX, HiveMQ); messages are encrypted with a key made from the room number. `?relay=wss://...` uses another relay.
 - `docs/` is the site (GitHub Pages) and an installable web app; `src/sw.js` keeps it on the device. `tools/icons.mjs` draws the icon.
-- Build: `npm install`, `npm run build`. Tests: `npm test`, `node tests/play.mjs mouse|touch|land`, `node tests/duel.mjs [2-8|real]`, `node tests/crowd.mjs desk|land|port` (a full room), `node tests/looks.mjs desk|land|port`. Run at most two or three browser tests at a time; more slows the pages and fails them.
+- Build: `npm install`, `npm run build`. Tests: `npm test`, `node tests/play.mjs mouse|touch|land`, `node tests/duel.mjs [2-8|real]`, `node tests/match.mjs` (finding a rival), `node tests/crowd.mjs desk|land|port` (a full room), `node tests/looks.mjs desk|land|port`. Run at most two or three browser tests at a time; more slows the pages and fails them.

@@ -30,7 +30,7 @@
   <h1>Overload</h1>
   <p class="lead">Do every task before its timer runs out, and drag parts that break off back into place. A miss costs one of your 3 lives. Between rounds, pick your attack. The last pilot flying wins.</p>
   <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false" dir="auto"></label>
-  <button id="create" class="big">Open a room for 2–8</button>
+  <div class="duo"><p id="seeking" role="status"></p><button id="find" class="big">Find a rival</button><button id="create">Open a room</button></div>
   <form id="joinform"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Room number" aria-label="Room number" autocomplete="off"><button>Join</button></form>
   <div class="solo"><span>Play the computer</span><div><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div></div>
   <button id="install" hidden>Install the game</button>
@@ -44,6 +44,13 @@
   <div id="picks"></div>
   <div class="bar"><i id="restleft"></i></div>
   <p id="restnote" role="status"></p>
+</main>
+
+<main id="search" class="sheet">
+  <h1>Looking for a rival</h1>
+  <div class="sweep"></div>
+  <p id="searchnote" class="lead" role="status"></p>
+  <button id="stopsearch" class="quiet">Stop looking</button>
 </main>
 
 <main id="lobby" class="sheet">

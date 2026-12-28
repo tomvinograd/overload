@@ -29,7 +29,7 @@ try {
   });
 } catch (e) { document.querySelector('#menu .lead').textContent = 'This browser cannot show 3D (WebGL), so the game cannot run here.'; throw e; }
 
-const show = s => { body.dataset.screen = s; sill(); };
+const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') openHall(); };
 function sill() { const y = (1 - view.limit) / 2 * innerHeight; body.style.setProperty('--sill', y + 'px'); room4rocks(); }
 function room4rocks() {
   const h = innerHeight, b = body.dataset.screen === 'play' ? Math.max(62, $('cards').getBoundingClientRect().bottom) : 0, names = $('rivals').classList.contains('many') ? $('rivals').offsetHeight : 0, bottom = (1 - view.limit) / 2 * h - names;
@@ -246,6 +246,7 @@ setInterval(() => { if (document.hidden && round) step(performance.now()); }, 50
 // ---- against the computer ----
 let level = 'normal';
 function solo(l) {
+  closeHall();
   level = l; const names = { easy: 'Rookie', normal: 'Pilot', hard: 'Ace' };
   const bot = new Bot(l, (t, x) => { if (!round || round.bot !== bot) return; const r = round.rivals.get('bot'); if (t === 'attack') hit(x, r); if (t === 'dead') rivalDead('bot', x); });
   begin([{ id: 'bot', name: names[l], color: HULLS[0] }], { bot });
@@ -253,11 +254,13 @@ function solo(l) {
 
 // ---- rooms ----
 function myName() { const n = $('name').value.trim().slice(0, 12) || 'Pilot ' + (10 + Math.floor(Math.random() * 90)); $('name').value = n; store.set('Name', n); return n; }
-function enter(code, creator) {
-  wake(); room?.close();
+const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 90000 + 10000);
+function enter(code, creator, matched) {
+  wake(); room?.close(); closeHall();
   const r = room = new Room(code, myName(), (t, m) => { if (room === r) heard(t, m); }, relays);
   // The one who opened the room leads it even if someone was quicker to connect.
   if (creator) r.born -= 1e6;
+  if (matched) { r.auto = true; setTimeout(() => { if (room === r && !round && r.list().length < 2) { leave(); search(); } }, 9000); }
   if (location.protocol.startsWith('http')) history.replaceState(null, '', location.pathname + location.search + '#' + code);
   $('roomcode').textContent = code; show('lobby'); lobby();
 }
@@ -287,20 +290,64 @@ function start() {
 }
 // Someone who never showed up, or left without a word, must not keep the round open.
 setInterval(() => { const q = round; if (q && !q.bot && !q.over && room && performance.now() - q.born > 12000) for (const r of [...q.rivals.values()]) if (r.alive && !room.players.has(r.id) && round === q) rivalDead(r.id, r.seenT || 0, true); }, 1000);
+// ---- finding a rival ----
+// The hall is one shared room. Whoever has the menu open listens there quietly; those who search say so.
+// Of two who search, the one with the smaller id asks and the other says yes. An asker answers nobody until its
+// question is answered or 3 seconds pass, so nobody ends up in two pairs.
+let hall = null, seek = null;
+const called = n => '\u2068' + (n || 'Someone') + '\u2069';
+function openHall() {
+  if (hall || !crypto.subtle) return;
+  const h = hall = new Room('hall', '', (t, m) => { if (hall === h) hallHeard(t, m); }, relays); h.quiet = true; paintHall();
+}
+function closeHall(slowly) { const h = hall; hall = null; seek?.lock?.release().catch(() => {}); seek = null; if (h) { h.quiet = true; setTimeout(() => h.close(), slowly ? 2300 : 0); } }
+function search() {
+  wake(); const name = myName(); openHall(); if (!hall) return;
+  hall.name = name; hall.born = performance.now(); hall.quiet = false; const s = seek = { ask: null, codes: new Set(), skip: new Map() };
+  try { navigator.wakeLock?.request('screen').then(l => { seek === s ? s.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
+  show('search'); hall.hello(); lookAround(); paintHall();
+}
+function stopSearch() { if (hall) { hall.quiet = true; hall.send('bye', {}, true); } seek?.lock?.release().catch(() => {}); seek = null; show('menu'); paintHall(); }
+function lookAround() {
+  if (!seek || !hall?.online) return;
+  const now = performance.now();
+  if (seek.ask && now > seek.ask.until) { seek.skip.set(seek.ask.id, now + 4000); seek.ask = null; }
+  if (seek.ask) return;
+  const p = [...hall.players.values()].filter(p => p.id > hall.id && !(seek.skip.get(p.id) > now)).sort((a, b) => a.born - b.born)[0]; if (!p) return;
+  const code = newCode(); seek.ask = { id: p.id, until: now + 3000 }; seek.codes.add(code); hall.send('ask', { to: p.id, c: code }, true);
+}
+setInterval(lookAround, 500);
+function hallHeard(type, m) {
+  if (type === 'state' || type === 'left') { lookAround(); return paintHall(); }
+  if (!seek || m.to !== hall.id) return;
+  if (type === 'ask' && !seek.ask && /^\d{5}$/.test(m.c)) { hall.send('yes', { to: m.f, c: m.c }, true); matched(m.c, false); }
+  else if (type === 'yes' && seek.codes.has(m.c)) matched(m.c, true);
+}
+function matched(code, creator) { sfx.gold(); buzz([60, 40, 60]); closeHall(true); enter(code, creator, true); }
+function paintHall() {
+  const l = hall ? [...hall.players.values()] : [];
+  $('seeking').textContent = !l.length ? '' : l.length === 1 ? `${called(l[0].name)} is looking for a rival now` : `${l.length} pilots are looking for a rival now`;
+  $('searchnote').textContent = !hall?.online ? 'Connecting…' : l.length ? 'Someone is here. Teaming you up…' : 'Nobody else is looking yet. Everyone who opens the game sees your name here and can join you.';
+}
+
 function lobby() {
   if (!room) { $('again').hidden = false; $('wait').textContent = ''; $('again').disabled = false; return; }
   const l = room.list(), lead = l[0].me, flying = l.some(p => p.playing && !p.me), full = l.findIndex(p => p.me) >= SEATS, ready = l.length > 1 && !flying && room.online;
   $('players').replaceChildren(...l.map((p, i) => { const li = el('li'), dot = el('i'), b = el('b', '', p.name || '…'); b.dir = 'auto'; dot.style.background = HULLS[i] || '#555'; li.append(dot, b, el('span', '', p.me ? 'you' : p.playing ? 'flying' : i >= SEATS ? 'no seat' : '')); return li; }));
   $('players').classList.toggle('many', l.length > 4);
   const text = !room.online ? 'Connecting…' : full ? `This room is full (${SEATS} pilots).` : l.length < 2 ? (room.other === 'older' ? 'Someone here has an older version of the game. Ask them to close it and open it again.' : room.other ? 'Your game is an older version. Close it and open it again.' : `Waiting for others. Up to ${SEATS} pilots can join.`) : flying ? 'Others are still flying. Next game soon.' : lead ? (l.length < SEATS ? `${l.length} pilots are here. Start, or wait for more.` : '') : `Waiting for ${l[0].name} to start.`;
-  $('lobbynote').textContent = text; $('start').hidden = !lead; $('start').disabled = !ready;
+  // Two who were matched start by themselves.
+  if (room.auto && l.length > 1) { room.auto = false; room.found = true; const r = room; if (lead) setTimeout(() => { if (room === r && !round) start(); }, 1800); }
+  $('lobbynote').textContent = round ? text : room.auto ? 'Rival found. Connecting…' : room.found && l.length > 1 ? 'Rival found. Starting…' : text; $('start').hidden = !lead; $('start').disabled = !ready;
   $('wait').textContent = text; $('again').hidden = !lead; $('again').disabled = !ready;
 }
 
 // ---- buttons ----
 $('name').value = store.get('Name') || '';
 const full = () => { wake(); if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); };
-$('create').onclick = () => { full(); enter(String(crypto.getRandomValues(new Uint32Array(1))[0] % 90000 + 10000), true); };
+$('create').onclick = () => { full(); enter(newCode(), true); };
+$('find').onclick = () => { full(); search(); };
+$('stopsearch').onclick = stopSearch;
 $('joinform').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 5) { $('code').value = ''; $('code').placeholder = '5 digits'; $('code').focus(); return; } full(); enter(c, false); };
 document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { full(); myName(); solo(b.dataset.level); });
 $('share').onclick = async () => {
@@ -312,8 +359,8 @@ $('again').onclick = () => { full(); room ? start() : solo(level); };
 $('leave').onclick = $('home').onclick = leave;
 const paintMute = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${isMuted() ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M16.5 8.5a5 5 0 010 7M19 6a9 9 0 010 12"/>'}</svg>`; };
 $('mute').onclick = () => { wake(); mute(!isMuted()); paintMute(); }; paintMute();
-addEventListener('pagehide', () => room?.send('bye'));
-if (/^#\d{5}$/.test(location.hash)) { $('code').value = location.hash.slice(1); $('create').className = ''; document.querySelector('#joinform button').className = 'big'; }
+addEventListener('pagehide', () => { room?.send('bye'); if (seek) hall?.send('bye'); });
+if (/^#\d{5}$/.test(location.hash)) { $('code').value = location.hash.slice(1); $('find').className = ''; document.querySelector('#joinform button').className = 'big'; }
 
 // ---- installing, and updates ----
 const web = location.protocol === 'https:' || location.hostname === '127.0.0.1', apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -336,5 +383,5 @@ if (web && 'serviceWorker' in navigator) {
   setInterval(move, 3000);
 }
 
-window.overload = { get engine() { return engine; }, get round() { return round; }, get room() { return room; }, view };
+window.overload = { get engine() { return engine; }, get round() { return round; }, get room() { return room; }, get hall() { return hall; }, view };
 show('menu'); last = performance.now(); requestAnimationFrame(frame);

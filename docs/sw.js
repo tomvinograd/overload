@@ -1,5 +1,5 @@
 // Keeps the game on the device: it opens at once, also with no network. build.mjs writes a new cache name for every change.
-const CACHE = 'overload-065a05016214', FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = 'overload-1154ffa8f6d1', FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(async f => {
   const r = await fetch(new Request(f, { cache: 'reload' })); if (!r.ok) throw new Error(f); await c.put(f, r);
 }))).then(() => self.skipWaiting())));

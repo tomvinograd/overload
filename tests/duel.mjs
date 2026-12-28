@@ -1,9 +1,7 @@
 // Two or more players (node tests/duel.mjs [number|real]) in separate browsers: join, start, attack, lose, play again, leave.
-import { open, wait } from './lib.mjs'; import { createServer } from 'node:http'; import { createRequire } from 'node:module'; import assert from 'node:assert';
+import { open, wait, relay } from './lib.mjs'; import assert from 'node:assert';
 const real = process.argv[2] === 'real', n = +process.argv[2] || 2; let q = '';
-if (!real) { const { WebSocketServer } = createRequire(import.meta.url)('ws'), all = new Set(), w = new WebSocketServer({ port: 0, host: '127.0.0.1' });
-  w.on('connection', s => { all.add(s); s.on('close', () => all.delete(s)); s.on('message', b => { const t = b[0] >> 4; if (t === 1) s.send(Buffer.from([0x20, 2, 0, 0])); if (t === 8) s.send(Buffer.from([0x90, 3, 0, 1, 0])); if (t === 12) s.send(Buffer.from([0xd0, 0])); if (t === 3) for (const o of all) o.send(b); }); });
-  await new Promise(r => w.on('listening', r)); q = '?relay=ws://127.0.0.1:' + w.address().port; }
+if (!real) q = await relay();
 const t = await open(Array.from({ length: n }, () => [700, 500]), q), [a, b, ...rest] = t.pages, c = rest[0], names = ['Tom', 'דנה', 'Gil', 'Maximilian X', 'Noa', 'Adam', 'Lia', 'Omer'];
 const txt = (p, s) => p.$eval(s, e => e.textContent), scr = (p, s) => p.waitForFunction(s => document.body.dataset.screen === s, { timeout: 15000 }, s), t0 = Date.now(), step = s => console.log(((Date.now() - t0) / 1000).toFixed(1), s);
 for (let i = 0; i < n; i++) await t.pages[i].type('#name', names[i]);

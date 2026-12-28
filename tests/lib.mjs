@@ -1,4 +1,4 @@
-import puppeteer from 'puppeteer-core'; import http from 'node:http'; import { readFileSync, mkdirSync } from 'node:fs';
+import puppeteer from 'puppeteer-core'; import http from 'node:http'; import { createRequire } from 'node:module'; import { readFileSync, mkdirSync } from 'node:fs';
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync('tests/out', { recursive: true });
 export async function open(sizes, query = '') {
@@ -11,4 +11,11 @@ export async function open(sizes, query = '') {
     await p.goto(`http://127.0.0.1:${srv.address().port}/${query}`); await p.waitForFunction('window.overload', { timeout: 20000 }); pages.push(p);
   }
   return { browser, pages, errors, close: async () => { await browser.close(); srv.close(); } };
+}
+// A small message relay on this computer, in place of the public ones.
+export async function relay() {
+  const { WebSocketServer } = createRequire(import.meta.url)('ws'), all = new Set(), w = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  w.on('connection', s => { s.on('close', () => all.delete(s)); s.on('message', b => { const t = b[0] >> 4; if (t === 1) s.send(Buffer.from([0x20, 2, 0, 0])); if (t === 8) { s.topic = b.subarray(6, 6 + b.readUInt16BE(4)).toString(); all.add(s); s.send(Buffer.from([0x90, 3, 0, 1, 0])); } if (t === 12) s.send(Buffer.from([0xd0, 0]));
+    if (t === 3) { let i = 1; while (b[i] & 128) i++; const n = b.readUInt16BE(i + 1), topic = b.subarray(i + 3, i + 3 + n).toString(); for (const o of all) if (o.topic === topic) o.send(b); } }); });
+  await new Promise(r => w.on('listening', r)); return '?relay=ws://127.0.0.1:' + w.address().port;
 }
