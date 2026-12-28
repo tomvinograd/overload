@@ -3,7 +3,7 @@
 // Messages are encrypted with a key made from the room number.
 export const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder();
-const VERSION = 1;
+const VERSION = 2;   // 2: lives, loose parts, up to 8 pilots
 
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 function packet(type, body) {
@@ -78,6 +78,8 @@ export class Room {
   async read(data) {
     let m;
     try { m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, this.key, data.slice(12)))); } catch { return; }
+    // Two versions of the game cannot fly together; the lobby says so.
+    if (!this.closed && Number.isInteger(m.v) && m.v !== VERSION) { const first = !this.other; this.other = m.v > VERSION ? 'newer' : 'older'; clearTimeout(this.otherT); this.otherT = setTimeout(() => { this.other = null; this.on('state'); }, 5000); if (first) this.on('state'); return; }
     if (this.closed || m.v !== VERSION || m.f === this.id || typeof m.f !== 'string') return;
     const tag = m.f + m.s; if (this.seen.has(tag)) return; this.seen.add(tag);
     if (this.seen.size > 4000) this.seen = new Set([...this.seen].slice(-1000));

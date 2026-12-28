@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b0d14">
-<meta name="description" content="Work the controls of your ship, send trouble to your rival, and outlast them.">
+<meta name="description" content="Work the controls of your ship, send trouble to your rivals, and be the last one flying.">
 <title>Overload</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Overload">
-<meta property="og:title" content="Overload"><meta property="og:description" content="Work the controls of your ship, send trouble to your rival, and outlast them."><meta property="og:image" content="https://tomvinograd.github.io/overload/icon-512.png">
+<meta property="og:title" content="Overload"><meta property="og:description" content="Work the controls of your ship, send trouble to your rivals, and be the last one flying."><meta property="og:image" content="https://tomvinograd.github.io/overload/icon-512.png">
 <style>/*CSS*/</style>
 </head>
 <body data-screen="menu">
@@ -19,6 +19,7 @@
 <div id="hud">
   <div id="cards"></div>
   <div id="rivals"></div>
+  <div id="lives" class="hearts" role="img"></div>
   <div id="clock">0:00</div>
 </div>
 <div id="note" role="status"></div>
@@ -27,14 +28,14 @@
 
 <main id="menu" class="sheet">
   <h1>Overload</h1>
-  <p class="lead">Do every task on your console before its timer runs out. Miss one and you're out. The last pilot flying wins.</p>
+  <p class="lead">Do every task before its timer runs out, and drag parts that break off back into place. A miss costs one of your 3 lives. The last pilot flying wins.</p>
   <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false" dir="auto"></label>
-  <button id="create" class="big">Open a room</button>
+  <button id="create" class="big">Open a room for 2–8</button>
   <form id="joinform"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Room number" aria-label="Room number" autocomplete="off"><button>Join</button></form>
   <div class="solo"><span>Play the computer</span><div><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div></div>
   <button id="install" hidden>Install the game</button>
   <p id="installhelp" class="lead"></p>
-  <ul class="legend"><li><i class="k normal"></i>Must be done in time</li><li><i class="k gold"></i>Optional: do it to attack your rival</li><li><i class="k attack"></i>Sent by your rival</li></ul>
+  <ul class="legend"><li><i class="k normal"></i>Must be done in time</li><li><i class="k gold"></i>Optional: do it to attack a rival</li><li><i class="k attack"></i>Sent by a rival</li></ul>
 </main>
 
 <main id="lobby" class="sheet">

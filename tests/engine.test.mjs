@@ -1,9 +1,18 @@
 import test from 'node:test'; import assert from 'node:assert';
-import { Engine, Bot, ATTACKS, CONTROLS, LEVELS } from '../src/engine.js';
+import { Engine, Bot, ATTACKS, CONTROLS, LEVELS, PARTS, LIVES } from '../src/engine.js';
 const run = (e, s) => { for (let i = 0; i < s * 50; i++) e.tick(0.02); };
-const only = c => { const e = new Engine(); e.nextSpawn = e.nextGold = 1e9; return e; };
+const only = c => { const e = new Engine(); e.calm(); return e; };
 
-test('a task left alone ends the round', () => { const e = new Engine(); run(e, 15); assert(e.dead && e.killer.source !== 'gold'); });
+test('nobody at the controls: three lives go, then the round ends', () => { const e = new Engine(); let hurt = 0; e.on = t => { if (t === 'hurt') hurt++; }; run(e, 60); assert(e.dead && e.killer.source !== 'gold'); assert.equal(hurt, LIVES - 1); assert.equal(e.lives, 0); });
+test('tasks that run out together cost one life, and the rest get time', () => {
+  const e = only(), a = e.make('knob', 'normal'), b = e.make('wheel', 'normal'), c = e.make('seq', 'normal'); a.left = b.left = c.left = 0.01; e.tick(0.02);
+  assert.equal(e.lives, 2); assert(!e.dead && !e.tasks.includes(a) && b.left > 2.9 && c.left > 2.9); });
+test('loose part: the control does nothing until it is attached', () => {
+  for (const c in PARTS) for (let n = 0; n < 20; n++) { const e = only(), k = e.make(c, 'normal', { fix: true }); assert.equal(k.kind, 'fix');
+    for (let i = 0; i < 4; i++) { e.color(i); e.turn(9); e.hold('button', true); e.hold('button', false); e.tick(0.4); } assert.equal(e.done, 0, c); e.attach(k); e.attach(k); assert.equal(e.done, 1); } });
+test('parts break off by themselves, on a free control', () => { const e = new Engine(); let n = 0; e.on = (t, k) => { if (t === 'task') { if (k.fix) n++; assert.equal(new Set(e.tasks.map(x => x.control)).size, e.tasks.length); } };
+  for (let i = 0; i < 3000; i++) { e.tick(0.02); for (const k of [...e.tasks]) if (k.total - k.left > 1.5) e.finish(k); } assert(!e.dead && n >= 4 && n <= 12, 'broke ' + n); });
+test('hull breach breaks a part, also when many come', () => { const e = only(); for (let i = 0; i < 9; i++) e.attacked('fix', 'x'); assert.equal(e.tasks.filter(k => k.kind === 'fix').length, 7); assert.equal(e.waiting.length, 2); });
 test('a gold task left alone does not', () => { const e = only(); e.make('knob', 'gold', { attack: 'seq' }); run(e, 20); assert(!e.dead && !e.tasks.length); });
 test('knob: passing over is not enough, letting go is', () => {
   const e = only(), k = e.make('knob', 'normal'); e.hold('knob', true); e.set('knob', k.want); e.tick(0.02); assert(e.tasks.length);

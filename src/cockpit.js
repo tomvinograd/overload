@@ -16,7 +16,9 @@ const KNOB = v => (-150 + v * 100 / 3) * Math.PI / 180;
 const LEVER = v => -0.32 + (v - 1) * 0.16;
 const SLIDE = v => -0.6 + (v - 1) * 1.2 / 7;
 const INK = '#26221c';
-export const HULLS = ['#e8643c', '#4fa3d8', '#a7c957', '#c77dda'];
+export const HULLS = ['#e8643c', '#4fa3d8', '#a7c957', '#c77dda', '#f0cf5a', '#45c4b0', '#f0a0b4', '#a9b1c4'];
+// How much bigger a loose part gets, so a finger can catch it, and its reach in the units of the console.
+const LOOSE = { knob: [1.1, 0.26], throttle: [1.25, 0.24], slider: [1.5, 0.18], switches: [1.8, 0.14], seq: [1.6, 0.16], wheel: [0.95, 0.36], button: [1, 0.26] };
 
 const mat = (color, rough = 0.55, metal = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...more });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
@@ -59,14 +61,14 @@ function ringGeometry(out, inn) {
 
 export class Cockpit {
   constructor(canvas, act) {
-    this.canvas = canvas; this.act = act;       // act: what a hand did — hold, set, toggle, turn, color, rock
+    this.canvas = canvas; this.act = act;       // act: what a hand did — hold, set, toggle, turn, color, rock, attach, sky
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
     this.ratio = Math.min(devicePixelRatio || 1, 2);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1, 0.1, 900); this.scene.add(this.cam);
     this.ctl = { knob: 0, throttle: 1, slider: 1, switches: 0, plug: 0 };
-    this.grabs = new Map(); this.rings = {}; this.tiles = {}; this.ships = new Map(); this.rocks = new Map(); this.shots = [];
+    this.grabs = new Map(); this.rings = {}; this.tiles = {}; this.ships = new Map(); this.rocks = new Map(); this.shots = []; this.parts = new Map();
     this.shake = 0; this.fx = {}; this.time = 0; this.speed = 14; this.top = 0.85; this.live = false; this.wheelTurn = 0;
     this.lights(); this.space(); this.console(); this.sparks();
     this.resize(); addEventListener('resize', () => this.resize());
@@ -206,7 +208,7 @@ export class Cockpit {
     const mid = P.localToWorld(new THREE.Vector3(0, H / 2, 0)); this.key.target.position.copy(mid); this.key.position.copy(mid).add(new THREE.Vector3(-2.4, 5.5, 3.2)); this.key.target.updateMatrixWorld();
     const sc = this.key.shadow.camera, R = Math.max(W, H) * 0.62; Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 16 }); sc.updateProjectionMatrix();
     this.alarm.position.copy(mid).add(new THREE.Vector3(0, 2.4, 1.5));
-    this.limit = limit; this.W = W; this.H = H;
+    this.limit = limit; this.W = W; this.H = H; this.d = d;
     this.planet.position.copy(this.at(tall ? 0.55 : 0.66, 0.72, 380)); this.planet.scale.setScalar(tall ? 62 : 74);
     this.dirty = 3;
   }
@@ -227,12 +229,19 @@ export class Cockpit {
   down(e) {
     if (!this.live) return;
     e.preventDefault();
-    // rocks first: they are only in the window
-    let best = null, bd = 1e9;
-    for (const r of this.rocks.values()) if (!r.hit) { const p = this.px(r.o.position), dd = Math.hypot(p.x - e.clientX, p.y - e.clientY); if (dd < bd) { bd = dd; best = r; } }
-    if (best && bd < Math.max(44, best.size * this.h / (2 * Math.tan(this.cam.fov * Math.PI / 360) * -best.o.position.z) * 1.25)) { this.shoot(best); return; }
-    const p = this.local(e); if (!p) { if (this.rocks.size) this.laser(this.at(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2, 60)); return; }
+    // rocks and loose parts first: they are only in the window. The nearest one counts.
+    let best = null, bd = 1; const u = this.h / (2 * Math.tan(this.cam.fov * Math.PI / 360));
+    const near = (o, size) => { const p = this.px(o.o.position), dd = Math.hypot(p.x - e.clientX, p.y - e.clientY) / Math.max(44, size * u / -o.o.position.z * 1.25); if (dd < bd) { bd = dd; best = o; } };
+    for (const r of this.rocks.values()) if (!r.hit) near(r, r.size);
+    for (const q of this.parts.values()) if (!q.held) near(q, LOOSE[q.kind][1] * q.o.scale.x);
+    if (best?.home) {
+      best.held = this.ndc(e); this.grabs.set(e.pointerId, { kind: 'part', part: best }); try { this.canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      this.act.hold('part', true); return;
+    }
+    if (best) { this.shoot(best); return; }
+    const p = this.local(e); if (!p) { if (this.act.sky(e.clientX, e.clientY)) return; if (this.rocks.size) this.laser(this.at(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2, 60)); return; }
     const { kind, x, y } = p, g = { kind, x, y }, col = COL.reduce((b, c, i) => Math.abs(x - c) < Math.abs(x - COL[b]) ? i : b, 0);
+    if ([...this.parts.values()].some(q => q.kind === kind)) return;     // its part is off
     if (kind === 'switches') { this.act.toggle(col); return; }
     if (kind === 'seq') { this.m.seq[col].on = 1; this.act.color(col); return; }
     if ([...this.grabs.values()].some(o => o.kind === kind)) return;     // one finger per control
@@ -242,7 +251,13 @@ export class Cockpit {
     this.grabs.set(e.pointerId, g); try { this.canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     this.act.hold(kind, true); if (kind === 'plug') this.drag(g, x, y);
   }
-  move(e) { const g = this.grabs.get(e.pointerId); if (!g) return; const p = this.local(e, g.kind); if (p) this.drag(g, p.x, p.y); }
+  ndc(e) { return { x: e.clientX / this.w * 2 - 1, y: 1 - e.clientY / this.h * 2 }; }
+  // A held part snaps in as soon as it is brought to its place; no need to let go.
+  carry(e, g) {
+    const q = g.part; q.held = this.ndc(e); const p = this.local(e, q.kind);
+    if (p && Math.hypot(p.x - q.home.x, p.y - q.home.y) < 0.33) { this.grabs.delete(e.pointerId); q.held = null; this.act.attach(q.task); }
+  }
+  move(e) { const g = this.grabs.get(e.pointerId); if (!g) return; if (g.part) { this.carry(e, g); return; } const p = this.local(e, g.kind); if (p) this.drag(g, p.x, p.y); }
   drag(g, x, y) {
     const lim = (v, a, b) => Math.max(a, Math.min(b, v));
     if (g.kind === 'throttle') { g.v = lim(g.v + (y - g.y) / 0.16, 1, 5); g.y = y; this.act.set('throttle', Math.round(g.v)); }
@@ -255,11 +270,50 @@ export class Cockpit {
     }
   }
   up(e) {
-    const g = this.grabs.get(e.pointerId); if (!g) return; this.grabs.delete(e.pointerId);
+    const g = this.grabs.get(e.pointerId); if (!g) return;
+    if (g.part) { if (e.type === 'pointerup') this.carry(e, g); g.part.held = null; }
+    this.grabs.delete(e.pointerId); if (g.part) return;
     if (g.kind === 'plug') { const i = COL.reduce((b, c, i) => Math.abs(g.px - c) < Math.abs(g.px - COL[b]) ? i : b, 0); this.act.set('plug', i); }
     this.act.hold(g.kind, false);
   }
-  release() { for (const g of this.grabs.values()) this.act.hold(g.kind, false); this.grabs.clear(); }
+  release() { for (const g of this.grabs.values()) g.part ? g.part.held = null : this.act.hold(g.kind, false); this.grabs.clear(); }
+
+  // parts that broke off
+  addPart(task) {
+    const kind = task.control, M = this.m, src = kind === 'switches' ? M.sw[task.part].lever : kind === 'seq' ? M.seq[task.part].cap : M[kind];
+    for (const [id, g] of this.grabs) if (g.kind === kind) { this.grabs.delete(id); this.act.hold(kind, false); }
+    const o = new THREE.Group(), c = src.clone(); c.position.set(0, 0, kind === 'switches' ? -0.12 : -0.05); c.scale.setScalar(1); o.add(c); o.traverse(q => { q.castShadow = q.receiveShadow = false; });
+    const tint = task.source === 'attack' ? '#ff3d8b' : '#fff3d6', halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: tint, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false })), reach = LOOSE[kind][1]; halo.scale.setScalar(reach * 5); o.add(halo);
+    const home = src.position.clone(), socket = new THREE.Mesh(new THREE.RingGeometry(reach * 0.72, reach * 0.72 + 0.05, 36), new THREE.MeshBasicMaterial({ color: tint, transparent: true, toneMapped: false, depthWrite: false })); socket.position.set(home.x, home.y, 0.075); this.tiles[kind].add(socket);
+    const at = this.tiles[kind].localToWorld(home.clone()), n = at.clone().project(this.cam), used = [...this.parts.values()].map(q => q.lane), lane = [0, 1, 2, 3].sort(() => Math.random() - 0.5).sort((a, b) => used.filter(x => x === a).length - used.filter(x => x === b).length)[0];
+    src.visible = false; this.dirty = 2;
+    this.parts.set(task.id, { task, kind, src, o, halo, socket, home, lane, deep: -at.z, x: n.x, y: n.y, t: 0, seed: Math.random() * 6, axis: new THREE.Vector3().randomDirection(), spin: (1.6 + Math.random() * 1.6) }); this.scene.add(o);
+  }
+  dropPart(task, done) {
+    for (const [id, q] of [...this.parts]) if (!task || q.task === task) {
+      this.parts.delete(id); for (const [p, g] of this.grabs) if (g.part === q) this.grabs.delete(p);
+      this.scene.remove(q.o); q.socket.removeFromParent(); q.socket.geometry.dispose(); q.socket.material.dispose(); q.src.visible = true; this.dirty = 2;
+      if (done) q.src.scale.setScalar(1.45);
+    }
+  }
+  // for tests: where the parts are and where they belong, on the screen
+  partSpots() { return [...this.parts.values()].map(q => ({ from: this.px(q.o.position), to: this.px(this.tiles[q.kind].localToWorld(q.home.clone().setZ(0.12))) })); }
+  drift(dt) {
+    const D = this.d * 0.8, tan = Math.tan(this.cam.fov * Math.PI / 360);
+    for (const q of this.parts.values()) {
+      q.t += dt; const s = q.seed;
+      if (q.held) { q.x = q.held.x; q.y = q.held.y; }
+      else {
+        const e = 1 - Math.exp(-dt * 5), x = -0.4 + q.lane * 0.27 + Math.sin(q.t * 0.8 + s) * 0.13;
+        // between the cards and the console, whole; when that is too narrow, in the middle
+        const half = LOOSE[q.kind][0] * LOOSE[q.kind][1] / q.deep / tan, hi = this.top - half - 0.02, lo = this.limit + half * 0.8 + (this.floor || 0), y = hi > lo ? lo + (0.5 + 0.5 * Math.sin(q.t * 1.1 + s * 2)) * (hi - lo) : (this.top + this.limit) / 2;
+        q.x += (x - q.x) * e; q.y += (y - q.y) * e;
+      }
+      q.o.position.copy(this.at(q.x, q.y, D)); q.o.scale.setScalar(D / q.deep * LOOSE[q.kind][0] * (q.held ? 1.12 : 1));
+      if (q.held) q.o.quaternion.slerp(this.panel.quaternion, 1 - Math.exp(-dt * 12)); else q.o.rotateOnAxis(q.axis, dt * q.spin);
+      q.halo.material.opacity = this.fx.dark ? 1 : 0.45; const b = 0.5 + 0.5 * Math.sin(q.t * 9); q.socket.material.opacity = 0.35 + 0.65 * b; q.socket.scale.setScalar(1 + 0.12 * b);
+    }
+  }
 
   // asteroids
   addRocks(task) {
@@ -274,6 +328,7 @@ export class Cockpit {
   }
   shoot(r) { r.hit = true; this.laser(r.o.position.clone()); this.burst(r.o.position, '#ffb060', 26, 9); this.kill(r); this.act.rock(); }
   kill(r) { for (const [k, v] of this.rocks) if (v === r) this.rocks.delete(k); this.scene.remove(r.o); r.o.geometry.dispose(); r.o.material.dispose(); }
+  clear() { this.dropRocks(); this.dropPart(); }
   dropRocks(task) { for (const r of [...this.rocks.values()]) if (!task || r.task === task) this.kill(r); }
   laser(to) {
     for (const sx of [-1, 1]) { const a = this.at(sx * 0.9, this.limit - 0.1, 9), d = to.clone().sub(a), o = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, d.length(), 6), new THREE.MeshBasicMaterial({ color: '#8dffb0', transparent: true, blending: THREE.AdditiveBlending, toneMapped: false })); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); this.scene.add(o); this.shots.push({ o, l: 0.13, m: 0.13, beam: true }); }
@@ -289,7 +344,7 @@ export class Cockpit {
       add(box(1.5, 0.95, 2.4, 0.25), hull, 0, 0, -1); add(box(0.8, 0.45, 1, 0.2), lit, 0, 0.42, 0.35);
       for (const sx of [-1, 1]) { const w = add(box(2.8, 0.13, 1.4, 0.05), dk, sx * 1.9, -0.1, -1.2); w.rotation.z = sx * 0.2; w.rotation.y = sx * 0.35; add(box(0.24, 0.75, 1.9, 0.08), hull, sx * 3.1, 0.2, -1.5); add(new THREE.CylinderGeometry(0.32, 0.4, 1.7, 14).rotateX(Math.PI / 2), dk, sx * 0.85, -0.25, -1.9); }
       const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: '#7fd0ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); fl.position.set(0, 0, -3); fl.scale.setScalar(4.5); o.add(fl);
-      this.scene.add(o); this.ships.set(p.id, { o, slot: (i + 1) / (list.length + 1) * 2 - 1, ph: i * 2.1 });
+      this.scene.add(o); this.ships.set(p.id, { o, slot: (i + 1) / (list.length + 1) * 2 - 1, up: list.length > 3 ? (i % 2 ? 0.09 : -0.07) : 0, far: 1 + Math.max(0, list.length - 2) * 0.09, ph: i * 2.1 });
     });
   }
   launch(id, incoming, done) {
@@ -297,6 +352,7 @@ export class Cockpit {
     const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.scene.add(o);
     this.shots.push({ o, a: incoming ? far : near, b: incoming ? near : far, l: 0.5, m: 0.5, color, done: () => { this.burst(incoming ? near : far, color, 34, incoming ? 3 : 10); done?.(); } });
   }
+  hurtShip(id) { const s = this.ships.get(id); if (s) this.burst(s.o.position, '#ffb060', 26, 7); }
   blowShip(id) { const s = this.ships.get(id); if (!s) return; this.burst(s.o.position, '#ffd080', 80, 16); this.burst(s.o.position, '#ff5a2a', 60, 9); this.scene.remove(s.o); this.ships.delete(id); }
 
   ring(kind, color) { const r = this.rings[kind]; if (r) r.material.color.set(color || '#2b2722'); }
@@ -316,13 +372,15 @@ export class Cockpit {
     g = grab('button'); go(M.button.position, 'z', g ? 0.045 : 0.1); M.buttonMat.emissiveIntensity = g ? 1 : 0.15;
     g = grab('plug'); const p = M.plug.position, px = p.x, py = p.y; go(p, 'x', g ? g.px : COL[c.plug]); go(p, 'y', g ? g.py : -0.12); go(p, 'z', g ? 0.2 : 0.06);
     if (!M.cable.done || px !== p.x || py !== p.y || moved) { M.cable.done = 1; M.cable.geometry.dispose(); M.cable.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.52, 0.02), new THREE.Vector3(p.x * 0.4, -0.43, 0.12), new THREE.Vector3(p.x * 0.9, p.y - 0.16, p.z + 0.16), new THREE.Vector3(p.x, p.y, p.z + 0.13)]), 18, 0.034, 7); }
+    for (const o of [M.knob, M.throttle, M.slider, M.wheel, M.button, ...M.sw.map(x => x.lever), ...M.seq.map(x => x.cap)]) if (o.scale.x > 1) { o.scale.setScalar(Math.max(1, o.scale.x - dt * 2.4)); moved = true; }
     if (moved) this.r.shadowMap.needsUpdate = true;
 
     this.starMat.uniforms.uT.value = (this.starMat.uniforms.uT.value + this.speed * dt) % 300; this.starMat.uniforms.uL.value = 0.4 + this.speed * 0.07; this.planet.rotation.y += dt * 0.02;
     const mid = (this.limit + this.top) / 2 + 0.03;
-    for (const s of this.ships.values()) { s.o.position.copy(this.at(s.slot * 0.8 + Math.sin(T * 0.6 + s.ph) * 0.07, mid + Math.sin(T * 0.9 + s.ph) * 0.03, this.tall ? 62 : 48)); s.o.rotation.set(0.16 + Math.sin(T * 0.8 + s.ph) * 0.06, -0.55 + Math.sin(T * 0.5 + s.ph) * 0.25, Math.sin(T * 0.6 + s.ph) * 0.16); }
+    for (const s of this.ships.values()) { s.o.position.copy(this.at(s.slot * 0.8 + Math.sin(T * 0.6 + s.ph) * 0.07, mid + s.up + Math.sin(T * 0.9 + s.ph) * 0.03, (this.tall ? 62 : 48) * s.far)); s.o.rotation.set(0.16 + Math.sin(T * 0.8 + s.ph) * 0.06, -0.55 + Math.sin(T * 0.5 + s.ph) * 0.25, Math.sin(T * 0.6 + s.ph) * 0.16); }
     // rocks stay between the cards and the console, also when more cards come
-    const lo = this.limit + (this.tall ? 0.24 : 0.14), hi = Math.max(lo + 0.12, this.top - (this.tall ? 0.14 : 0.1)); this.high = this.high === undefined ? hi : this.high + (hi - this.high) * Math.min(1, dt * 8);
+    let lo = this.limit + (this.tall ? 0.24 : 0.14); const hi = Math.max(lo + 0.12, this.top - (this.tall ? 0.14 : 0.1)); lo = Math.min(lo + (this.floor ? this.floor - 0.08 : 0), hi - 0.12); this.high = this.high === undefined ? hi : this.high + (hi - this.high) * Math.min(1, dt * 8);
+    this.drift(dt);
     for (const r of this.rocks.values()) { r.t += dt; const q = 1 - Math.pow(1 - Math.min(1, r.t / 0.6), 3), dep = 200 - 150 * q - 20 * Math.min(1, 1 - r.task.left / r.task.total); r.o.position.copy(this.at(r.x + Math.sin(r.t * 0.8) * r.drift, lo + r.y * (this.high - lo), dep)); r.o.scale.setScalar(r.size); r.o.rotation.set(r.t * r.spin, r.t * r.spin * 0.7, 0); }
     for (const s of [...this.shots]) { s.l -= dt; const q = 1 - Math.max(0, s.l) / s.m; if (s.beam) s.o.material.opacity = 1 - q; else { s.o.position.lerpVectors(s.a, s.b, q * q); s.o.scale.setScalar(-s.o.position.z * 0.13); } if (s.l <= 0) { this.scene.remove(s.o); this.shots.splice(this.shots.indexOf(s), 1); s.done?.(); } }
     const A = this.spk.geometry.attributes; this.sp.forEach((s, i) => { if (s.l > 0) { s.l -= dt; s.p.addScaledVector(s.v, dt); const f = Math.max(0, s.l / s.m); A.position.setXYZ(i, s.p.x, s.p.y, s.p.z); A.color.setXYZ(i, s.c.r * f, s.c.g * f, s.c.b * f); if (s.l <= 0) A.position.setXYZ(i, 9999, 0, 0); } }); A.position.needsUpdate = A.color.needsUpdate = true;
