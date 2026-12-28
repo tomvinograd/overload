@@ -420,7 +420,9 @@ function lobby() {
 
 // ---- buttons ----
 $('name').value = store.get('Name') || '';
-const full = () => { wake(); if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); };
+// The page never asks for full screen: Chrome on Android answers with a notice over the controls that can get stuck there, and a page cannot hide it.
+// The installed app gets the whole screen from the manifest, without asking.
+const full = () => wake();
 $('create').onclick = () => { full(); enter(newCode(), true); };
 $('find').onclick = () => { full(); search(); };
 $('stopsearch').onclick = stopSearch;
