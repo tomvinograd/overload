@@ -3,7 +3,7 @@
 // The map floats on the water, far ahead. It has to be flown through, low. Then out from under the crest, and up, out of the air. Only that is an arrival.
 import { Flight, HULL, toward } from './flight.js';
 export const LIP = 215, SWELLS = 12;      // LIP: how far the crest of the giant hangs over in front of it
-const TOP = 40, START = 300, AHEAD = 440, LOW = 23, CATCH = 24, EMPTY = 3.2, FILL = 1, SLOW = 45, OUT = 420, HALF = 0.12;
+const TOP = 40, START = 300, AHEAD = 440, LOW = 23, CATCH = 24, EMPTY = 3.2, FILL = 2.2, SLOW = 45, OUT = 420, HALF = 0.12;
 const soft = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 // How high one small wave stands at a place. The same shape is drawn in sea.js.
 export function rise(q, x, z) {
