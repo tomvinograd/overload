@@ -1,7 +1,8 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Sea, Wet } from './sea.js';
+import { Sea, Wet } from './sea.js'; import { TunnelScene } from './scenes.js';
+const SCENES = { tunnel: TunnelScene };
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
@@ -30,7 +31,7 @@ export class Sky {
         float land=n(p*160.)*.55+n(p*430.)*.3+mix(n(p*1300.),.5,far)*.15,cloud=n(p*230.+40.)*.6+mix(n(p*800.+9.),.5,far)*.4;
         vec3 c=mix(low,high,smoothstep(.42,.58,land));c=mix(c,vec3(.42,.55,.5),smoothstep(.55,.82,cloud)*.6);
         c=mix(c,rim*1.15,exp(-e*14.)*.75);gl_FragColor=vec4(pow(c,vec3(.8)),1.);}`, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 24), this.ground); planet.renderOrder = -3; S.add(planet);
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 24), this.ground); planet.renderOrder = -3; S.add(planet); this.planet = planet; this.places = {};
     const sunAt = new THREE.Vector3(-0.55, 0.42, -0.72), sun = new THREE.DirectionalLight('#ffe6c4', 3.4); sun.position.copy(sunAt); S.add(sun, new THREE.HemisphereLight('#6d8fc4', '#2a1c18', 0.75));
     const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.glow, color: '#ffe9c0', blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); disc.position.copy(sunAt).multiplyScalar(560); disc.scale.setScalar(190); S.add(disc); this.others = [disc];
     const far = [], bright = [], v = new THREE.Vector3(); for (let i = 0; i < 2200; i++) { v.randomDirection().multiplyScalar(570); const q = Math.random() ** 3; far.push(v.x, v.y, v.z); bright.push(0.25 + q, 0.28 + q, 0.34 + q); }
@@ -73,6 +74,8 @@ export class Sky {
     this.gold = mat('#ffc21a', { roughness: 0.32, metalness: 0, emissive: '#ffb000', emissiveIntensity: 0.22 }); this.rubber = mat('#15161a', { roughness: 0.85, metalness: 0 }); this.steel = mat('#a8a295', { roughness: 0.35, metalness: 0.55 }); this.hand = { x: 0, y: 0 }; this.lean = { x: 0, y: 0 }; this.dials = {};
     this.shake = 0; this.kick = 0; this.time = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.C = new THREE.Color(); this.axis = new THREE.Vector3();
   }
+  // The special parts of the campaign have pictures of their own (scenes.js), made when they are first needed.
+  own(e) { return e.scene ? this.places[e.scene] ||= new SCENES[e.scene](this.scene, this) : null; }
   // trip: a flight of the campaign (see TRIPS in story.js); without one, the usual sky.
   dress(trip) {
     const l = this.look = trip?.look || PLAIN, U = this.ground.uniforms, P = this.to = trip ? GOALS[trip.goal] : null; ['low', 'high', 'rim'].forEach((n, i) => U[n].value.set(l.ground[i])); for (const o of this.others) o.visible = !trip; this.lit?.color.set(trip ? CREAM : BLUE);
@@ -123,7 +126,7 @@ export class Sky {
     this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over && !e.arrived ? 0.15 : 1;
     this.shake = Math.max(0, this.shake - dt * 1.7); const sh = Math.min(1, this.shake) ** 2 * 0.05, j = () => (Math.random() - 0.5) * sh;
     this.kick += ((e.mate ? 0 : e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
-    c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
+    c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); { const l = this.own(e)?.look?.(e); if (l) { c.rotateY(-l[0]); c.rotateX(l[1]); } } c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
 
     const n = [0, 0, 0, 0];
     for (const q of e.rocks) {
@@ -136,6 +139,7 @@ export class Sky {
     const v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
     this.dust.forEach((p, i) => { p.set(wrap(p.x - f.x * v * dt), wrap(p.y - f.y * v * dt), wrap(p.z - f.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + f.x * len, p.y + f.y * len, p.z + f.z * len); }); A.needsUpdate = true;
 
+    const own = this.own(e); this.planet.visible = !own; for (const p of Object.values(this.places)) p.show(p === own); own?.draw(dt, e, T, v);
     this.mate.visible = !!e.mate; if (e.mate) { const m = e.mate; this.mate.position.set(m.x, m.y, m.z - BEHIND); this.mate.rotation.z = m.a; this.hatch.position.set(e.set.door, 0, 1.5); this.frame.scale.setScalar(0.92 + Math.sin(T * 5) * 0.05); }
     this.sea.draw(dt, e, T, v); if (e.sea && !e.over) {
       this.shake = Math.max(this.shake, 0.55 * (1 - e.gap / 130)); if (e.low && (this.drip -= dt) < 0) { this.drip = 0.07; const x = (Math.random() - 0.5) * 9; this.burst({ x: f.x * 16 + e.r.x * x, y: e.surf() - e.alt + 0.5, z: f.z * 16 + e.r.z * x }, '#dff6f6', 3, 4); }
@@ -162,17 +166,18 @@ export class Sky {
       const a = this.spot({ ...e.touch, z: e.touch.z - BEHIND }), p = this.spot({ ...e.port, z: e.port.z - BEHIND }), good = e.off() < e.set.room, fast = e.fast(); g.save(); g.strokeStyle = g.fillStyle = fast ? RED : CREAM; g.lineWidth = good && !fast ? 6 : 3; g.shadowColor = '#000'; g.shadowBlur = 5; if (!a.behind) { g.beginPath(); g.arc(a.x, a.y, 15, 0, 7); g.moveTo(a.x + 4, a.y); g.arc(a.x, a.y, 4, 0, 7); g.stroke(); }
       g.font = '800 17px Rubik'; g.textAlign = 'center'; if (fast) g.fillText('Too fast, let go of Boost', cx, low - 74); else if (good) g.fillText('In line', cx, low - 74); g.fillStyle = CREAM; if (!p.behind && e.z > 40) g.fillText('Door', p.x, p.y - 30); g.restore();
     }
+    this.own(e)?.glass(g, this, e);
     if (e.sea) {
       this.wet.draw(g, this.time - (this.dried || 0) > 0.2 ? 0 : this.time - this.dried, w, low, this.time); this.dried = this.time;
       g.save(); const n = Math.round(e.gap), near = e.gap < 90, W = Math.min(220, w * 0.5), y = low - Math.min(74, low * 0.2); g.shadowColor = '#000'; g.shadowBlur = 5; const fills = e.low && !e.boosting && e.tank < 1, say = e.open ? 'Pull up, out to space!' : !e.got && e.map.z > -420 ? 'Fly low through the map' : fills ? `Filling Boost: ${Math.round(e.tank * 100)}%` : e.tank < 0.3 ? 'Fly lower to fill Boost' : near ? 'The wave is close: Boost!' : e.under ? 'Boost, out from under the wave!' : 'Wave behind you: ' + n; g.fillStyle = near && !fills ? RED : CREAM; g.font = '800 16px Rubik'; g.textAlign = 'center'; g.fillText(say, cx, y - 8); g.shadowBlur = 0; g.fillStyle = '#0008'; g.fillRect(cx - W / 2, y, W, 7); g.fillStyle = near ? RED : CREAM; g.fillRect(cx - W / 2, y, W * Math.min(1, e.gap / 300), 7); g.restore();
     }
-    if (e.safe && !e.mate) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; if (!e.sea) g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
+    if (e.safe && !e.mate && e.scene !== 'dark') { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; if (!e.sea && !e.scene) g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
     if (e.flipped) {   // which way is up, as an arrow around the middle
       const c = Math.cos(e.roll), s = Math.sin(e.roll), x = e.r.y * c + e.u.y * s, y = e.u.y * c - e.r.y * s; g.save(); g.translate(cx, cy); g.fillStyle = g.strokeStyle = '#fff3d6'; g.shadowColor = '#000'; g.shadowBlur = 6; g.font = '800 22px Rubik'; g.textAlign = 'center'; g.fillText('Upside down', 0, -34);
       const a = Math.atan2(-y, x); g.fillText('Up', Math.cos(a) * 90, Math.sin(a) * 90 + 8); g.rotate(a); g.lineWidth = 6; g.beginPath(); g.moveTo(26, 0); g.lineTo(50, 0); g.stroke(); g.beginPath(); g.moveTo(68, 0); g.lineTo(46, -13); g.lineTo(46, 13); g.fill(); g.restore();
     }
     // red corners: this one hits if nothing changes
-    for (const q of e.sea ? [] : e.warned) {
+    for (const q of e.sea || e.scene ? [] : e.warned) {
       const s = this.spot(q); if (s.behind) continue; const d = Math.hypot(q.x, q.y, q.z), r = Math.max(13, Math.min(low * 0.6, q.r / d * unit * 1.25)), l = r * 0.45; g.strokeStyle = RED; g.lineWidth = q.warn < 1.2 ? 5 : 3; g.beginPath();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + a * r, s.y + b * (r - l)); g.lineTo(s.x + a * r, s.y + b * r); g.lineTo(s.x + a * (r - l), s.y + b * r); } g.stroke();
     }

@@ -21,7 +21,7 @@ export const CHAPTERS = [
     before: [['', 'Behind Saturn hangs a round hole in space. Nobody knows who left it there.'],
       ['Tobi', 'Think of space as a sheet of paper. Fold it, push a pencil through. We are the pencil.'],
       ['Tobi', 'On the other side is Lantern. Probably.']],
-    beats: [[1, 'Tobi', 'Parts may come off. Put them back when you need them.'], [7, 'Tobi', 'We are inside. Do not ask me where that is.', 'shake'], [12, 'You', 'Is it supposed to bend like that?', 'glitch'], [16, 'Tobi', 'I see stars! New ones!']],
+    beats: [[1, 'Tobi', 'Parts may come off. Put them back when you need them.'], [7, 'Tobi', 'The door is pulling at us. Everything rattles!', 'shake'], [12, 'You', 'Is space supposed to bend like that?', 'glitch'], [16, 'Tobi', 'Here is the edge. Get ready to take the stick.']],
     after: [['', 'It is quiet again. There are stars everywhere, and not one of them is where it should be.']],
     mail: [['Maya', 'They say you went through the door, and that letters take long now. I am thirteen. The coat almost fits.']] },
   { name: 'One hour', place: 'sea', kit: [...MORE, 'wheel', 'rocks'], from: 7, goal: 20, breaks: true, rate: 0.25, years: [8, 20],
@@ -104,6 +104,9 @@ export const TRIPS = {
   wave: { kind: 'wave', name: 'The wave', to: 'Space', goal: 'hole', place: 'sea', look: { ground: ['#0b3a4a', '#17708c', '#9fd8de'], dial: '#17708c' }, fly: { rows: 290, speed: 62, wave: 1.22, far: 4600 },
     pages: [['', 'The water tears the map off the probe, and it floats away over the sea. Behind you a wave stands up, and it does not stop standing up.'], ['Tobi', 'No map, no Lantern. Fly low and catch it! Low over the water Boost also fills up fast. Then get out from under the wave, and pull up to space.']],
     beats: [[0.25, 'Tobi', 'I am not looking back. You are not looking back.'], [0.5, 'You', 'How high is it?'], [0.62, 'Tobi', 'Yes. Look ahead! There is the map, on the water!']] },
+  tunnel: { kind: 'tunnel', name: 'Inside', to: 'New stars', goal: 'lantern', place: 'door', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#5b3a8c' }, fly: { speed: 74, far: 3700, bend: 0.0055, gap: 200, hole: 8.2, tight: 6 },
+    pages: [['', 'The ship slides over the edge. All the stars go out at once.'], ['Tobi', 'We are inside. Do not ask me where that is. Take the stick, and please touch nothing.']],
+    beats: [[0.2, 'Maya', 'Will you be gone long?'], [0.36, 'You', 'Tobi, did you hear that? That was Maya.'], [0.6, 'Tobi', 'Somebody is knocking. Three times. But there is nobody out there.', 'knock'], [0.94, 'Tobi', 'I see stars! New ones!']] },
   lasthome: { duty: { every: 4.5, time: 7 }, name: 'Play it loud', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 285, speed: 84, aim: 1.15, drift: 9, far: 3700, rings: 7, sway: 15, guards: 5 },
     pages: [['Tobi', 'The moss is breaking, but the song has to be played from close by. You fly. And do what the console asks. Both at once.'], ['', 'You put one hand on the stick, and the other on the console.']],
     beats: [[0.3, 'Tobi', 'It hears us!'], [0.6, 'Maya', 'The sky is turning yellow. What are you doing up there?'], [0.8, 'You', 'Coming home.']] },
@@ -139,6 +142,7 @@ export const TRIPS = {
 export function eased(t, tries) {
   const k = 0.86 ** tries, f = t.fly; if (t.kind === 'dock') return { ...f, spin: f.spin * k, room: f.room / k, soft: f.soft / k ** 0.5, gust: f.gust * k };
   if (t.kind === 'wave') return { ...f, rows: f.rows / k, wave: 1 + (f.wave - 1) * k, far: f.far * 0.94 ** tries };
+  if (t.kind === 'tunnel') return { ...f, speed: f.speed * k ** 0.5, bend: f.bend * k, gap: f.gap / k ** 0.5, hole: f.hole / k ** 0.7, tight: f.tight * k };
   return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.94 ** tries, rings: Math.max(4, f.rings - tries) };
 }
 export const STEPS_FOR_TESTS = TRIPS;
@@ -150,7 +154,7 @@ export function plot(at, y) {
   const c = CHAPTERS[at], tell = (pages, more) => ({ do: 'tell', pages, ...more }), fly = (key, place) => [tell(TRIPS[key].pages, { name: TRIPS[key].name, place: TRIPS[key].place ?? TRIPS[key].from ?? place, last: 'Fly' }), { do: 'sail', key }], pick = k => ({ do: 'choose', ...CHOICES[k] });
   const tasks = { do: 'tasks', at }, end = c && [tell(c.after, { last: c.mail ? 'Next' : '' }), ...(c.mail ? [tell(c.mail, { head: 'A message from home', name: 'Maya', last: '' })] : []), { do: 'stars' }];
   if (at === 0 || at === 1) return [tell(c.before, { last: 'Fly' }), tasks, ...end];
-  if (at === 2) return [...fly(2), tell(c.before, { last: 'Fly' }), tasks, ...end];
+  if (at === 2) return [...fly(2), tell(c.before, { last: 'Fly' }), tasks, ...fly('tunnel'), ...end];
   if (at === 3) return [...fly(3), tell(c.before, { last: 'Fly' }), tasks, pick('records'), ...fly('wave'), ...end];
   if (at === 4) return [...fly(4), tell(c.before, { last: 'Fly' }), tasks, ...fly('dock'), ...end];
   if (at === 5) return [tell([['', 'There is a wall of glass between you now. Knock taps a color on it, and waits.'], ['Tobi', 'I can guess what it means. But I think it wants to teach you, not me.']], { name: 'Words', last: 'Listen' }), { do: 'talk', n: 1 }, tell(c.before, { last: 'Fly' }), tasks, ...end.slice(0, 1), pick('fuel'), ...end.slice(1)];
