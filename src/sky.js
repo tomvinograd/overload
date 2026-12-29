@@ -1,5 +1,6 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FAR, MOST, RING, surface, axisOf, angleOf } from './flight.js';
 
 const RED = '#ff3420', BLUE = '#2fc4ff', DUST = 220, BOX = 110, BITS = 160;
@@ -14,14 +15,26 @@ export class Sky {
   constructor(view) {
     this.r = view.r; this.glow = view.glow; const S = this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.5, 1400);
-    S.add(view.dome.clone());
+    const dome = view.dome.clone(); dome.renderOrder = -5; S.add(dome);
+    // A planet that is always below, wherever the ship points: overhead means upside down. It is drawn behind everything that flies.
+    this.ground = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { at: { value: new THREE.Vector2() } },
+      vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec3 d;uniform vec2 at;float h(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+        float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        void main(){vec3 v=normalize(d);const float D=1.0038;float b=D*v.y,q=b*b-(D*D-1.),e=-.087-v.y;
+        if(e<0.){float a=exp(e*22.);if(a<.02)discard;gl_FragColor=vec4(vec3(.35,.85,.75)*a*.6,a*.6);return;}
+        float t=-b-sqrt(max(q,0.));vec2 p=v.xz*t+at+7.;float far=smoothstep(.0,.06,t);
+        float land=n(p*160.)*.55+n(p*430.)*.3+mix(n(p*1300.),.5,far)*.15,cloud=n(p*230.+40.)*.6+mix(n(p*800.+9.),.5,far)*.4;
+        vec3 c=mix(vec3(.015,.09,.085),vec3(.08,.2,.07),smoothstep(.42,.58,land));c=mix(c,vec3(.42,.55,.5),smoothstep(.55,.82,cloud)*.6);
+        c=mix(c,vec3(.3,.75,.65),exp(-e*14.)*.75);gl_FragColor=vec4(pow(c,vec3(.8)),1.);}`, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 24), this.ground); planet.renderOrder = -3; S.add(planet);
     const sunAt = new THREE.Vector3(-0.55, 0.42, -0.72), sun = new THREE.DirectionalLight('#ffe6c4', 3.4); sun.position.copy(sunAt); S.add(sun, new THREE.HemisphereLight('#6d8fc4', '#2a1c18', 0.75));
     const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.glow, color: '#ffe9c0', blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); disc.position.copy(sunAt).multiplyScalar(560); disc.scale.setScalar(190); S.add(disc);
     const far = [], bright = [], v = new THREE.Vector3(); for (let i = 0; i < 2200; i++) { v.randomDirection().multiplyScalar(570); const q = Math.random() ** 3; far.push(v.x, v.y, v.z); bright.push(0.25 + q, 0.28 + q, 0.34 + q); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(far, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(bright, 3));
-    S.add(new THREE.Points(fg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, toneMapped: false, depthWrite: false })));
+    const stars = new THREE.Points(fg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, toneMapped: false, depthWrite: false })); stars.renderOrder = -4; S.add(stars);
     // Worlds far away: they show the pilot that the ship really turned.
-    for (const [skin, x, y, z, s] of [['gas', 0.5, 0.2, -0.85, 95], ['sea', -0.8, -0.12, 0.6, 60], ['earth', 0.9, 0.3, 0.45, 38]]) { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', { map: view.skins[skin], roughness: 1, metalness: 0 })); o.position.set(x, y, z).normalize().multiplyScalar(520); o.scale.setScalar(s); o.rotation.z = 0.35; S.add(o); }
+    for (const [skin, x, y, z, s] of [['gas', 0.5, 0.2, -0.85, 95], ['sea', -0.8, 0.24, 0.6, 60], ['earth', 0.9, 0.3, 0.45, 38]]) { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', { map: view.skins[skin], roughness: 1, metalness: 0 })); o.position.set(x, y, z).normalize().multiplyScalar(520); o.scale.setScalar(s); o.rotation.z = 0.35; o.renderOrder = -4; S.add(o); }
 
     // the last shape is for the giants
     this.stones = [stone(2, 0), stone(2, 1), stone(2, 2), stone(3, 3)].map(g => { const m = new THREE.InstancedMesh(g, mat('#ffffff', { roughness: 0.95, metalness: 0, flatShading: true }), MOST); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); S.add(m); return m; });
@@ -37,13 +50,17 @@ export class Sky {
     // The cabin is drawn on top, with a camera of its own: it stays still while the world turns.
     this.cabin = new THREE.Scene(); this.eye = new THREE.PerspectiveCamera(50, 1, 0.1, 100); this.shell = new THREE.Group(); this.cabin.add(this.shell);
     const key = new THREE.DirectionalLight('#ffe9c8', 2.2); key.position.set(-2, 4, 3); this.alarm = new THREE.PointLight(RED, 0, 30, 1); this.alarm.position.set(0, 0, -1); this.cabin.add(key, new THREE.HemisphereLight('#bcd0e6', '#4a3a2a', 0.9), this.alarm);
+    // The controls have a longer lens (nothing at the edge of a wide screen looks stretched) and do not lean, so they stay under the finger.
+    this.desk = new THREE.Scene(); this.near = new THREE.PerspectiveCamera(14, 1, 1, 100); const lamp = key.clone(); this.desk.add(lamp, new THREE.HemisphereLight('#d5e2f0', '#5a4a3a', 1.1)); this.tools = new THREE.Group(); this.desk.add(this.tools);
     this.metal = mat('#4b463d'); this.trim = mat('#2d2a25'); this.hull = mat('#e8643c', { roughness: 0.5, flatShading: true });
+    this.gold = mat('#ffc21a', { roughness: 0.32, metalness: 0, emissive: '#ffb000', emissiveIntensity: 0.22 }); this.rubber = mat('#15161a', { roughness: 0.85, metalness: 0 }); this.steel = mat('#a8a295', { roughness: 0.35, metalness: 0.55 }); this.hand = { x: 0, y: 0 }; this.lean = { x: 0, y: 0 }; this.dials = {};
     this.shake = 0; this.kick = 0; this.time = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.C = new THREE.Color(); this.axis = new THREE.Vector3();
   }
   // low: where the console begins, in pixels from the top. The ship flies toward the middle of the window, not of the screen.
-  resize(w, h, low) {
+  // boxes: where the stick, Boost and the dials are on the screen, so that a finger lands on the thing it sees.
+  resize(w, h, low, boxes) {
     this.w = w; this.h = h; this.low = low; const tall = w < h; this.wide = tall ? 74 : 58; this.shift = (h - low) / 2; this.lens();
-    const e = this.eye; e.aspect = w / h; e.updateProjectionMatrix(); this.shell.traverse(o => o.geometry?.dispose()); this.shell.clear();
+    const e = this.eye; e.aspect = w / h; e.updateProjectionMatrix(); this.shell.traverse(o => o.geometry?.dispose()); this.shell.clear(); this.tools.traverse(o => o.geometry?.dispose()); this.tools.clear(); this.near.aspect = w / h; this.near.updateProjectionMatrix();
     const z = 6, hv = Math.tan(25 * Math.PI / 180) * z, wv = hv * w / h, y = p => (1 - p / h * 2) * hv, a = wv * 0.965, up = hv * 0.975, c = Math.min(wv, hv) * 0.22, base = y(low), S = new THREE.Shape(), q = new THREE.Path();
     S.moveTo(-wv * 2, -hv * 2); S.lineTo(wv * 2, -hv * 2); S.lineTo(wv * 2, hv * 2); S.lineTo(-wv * 2, hv * 2);
     q.moveTo(-a + c * 0.5, base); q.lineTo(-a, base + c * 0.5); q.lineTo(-a, up - c); q.lineTo(-a + c, up); q.lineTo(a - c, up); q.lineTo(a, up - c); q.lineTo(a, base + c * 0.5); q.lineTo(a - c * 0.5, base); q.closePath(); S.holes.push(q);
@@ -53,6 +70,28 @@ export class Sky {
     if (!tall) for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.07, (up - base) * 1.25, 0.12), this.trim, s * a * 0.66, (up + base) / 2, -z - 0.05).rotation.z = s * 0.32;
     // the nose of the ship, just over the console
     const nose = add(new THREE.ConeGeometry(0.75, 3.6, 8), this.hull, 0, base * 1.83 + 0.3, -11); nose.rotation.x = -Math.PI / 2 + 0.12; nose.scale.z = 0.5;
+    // The controls, built into the console: a place on the screen, at a depth, in the units of the cabin.
+    const put = (g, m, x, yy, zz) => { const o = new THREE.Mesh(g, m); o.position.set(x, yy, zz); this.tools.add(o); return o; }, T = Math.tan(7 * Math.PI / 180), at = (b, d) => { const k = 2 * T * d / h; return { x: (b.left + b.width / 2 - w / 2) * k, y: (h / 2 - b.top - b.height / 2) * k, w: b.width * k, h: b.height * k }; };
+    for (const name of ['horizon', 'radar']) {
+      const b = boxes[name]; if (!b.width) continue; const p = at(b, 20.7), r = p.w / 2, t = this.dials[name] ||= Object.assign(new THREE.CanvasTexture(boxes.canvas(name)), { colorSpace: THREE.SRGBColorSpace });
+      put(new THREE.CylinderGeometry(r * 1.13, r * 1.2, 0.14, 40).rotateX(Math.PI / 2), this.trim, p.x, p.y, -20.8); put(new THREE.TorusGeometry(r * 1.04, r * 0.085, 12, 48), this.steel, p.x, p.y, -20.71); put(new THREE.CircleGeometry(r, 48), this.glassy(t), p.x, p.y, -20.7);
+    }
+    if (boxes.speed.width) { const p = at(boxes.speed, 20.8); put(new RoundedBoxGeometry(p.w * 1.35, p.h * 1.3, 0.12, 3, 0.04), this.rubber, p.x, p.y, -20.86); }
+    { const p = at(boxes.boost, 20.6), m = Math.min(p.w, p.h) * 0.14; put(new RoundedBoxGeometry(p.w + m, p.h + m, 0.2, 3, 0.06), this.rubber, p.x, p.y, -20.86); this.push = put(new RoundedBoxGeometry(p.w * 0.95, p.h * 0.88, 0.3, 4, 0.08), this.gold, p.x, p.y, -20.75); this.push.rotation.x = -0.16; }
+    { // the stick leans out of the console toward the pilot; its ball is where the finger is
+      const p = at(boxes.stick, 20), H = p.w * 0.5, g = this.lever = new THREE.Group(), N = this.out = new THREE.Vector3(0, Math.sin(0.65), Math.cos(0.65)), foot = new THREE.Vector3(p.x, p.y, -20).addScaledVector(N, -H), face = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), N);
+      const plate = (g, m, up) => { const o = put(g, m, 0, 0, 0); o.position.copy(foot).addScaledVector(N, up); o.quaternion.copy(face); };
+      plate(new THREE.CylinderGeometry(p.w * 0.42, p.w * 0.45, 0.12, 48).rotateX(Math.PI / 2), this.trim, -0.02); plate(new THREE.TorusGeometry(p.w * 0.4, p.w * 0.022, 10, 56), this.steel, 0.05);
+      const part = (g2, m, z2) => { const o = new THREE.Mesh(g2, m); o.position.z = z2; g.add(o); }; for (let i = 0; i < 4; i++) part(new THREE.TorusGeometry(p.w * (0.25 - i * 0.045), p.w * 0.05, 10, 32), this.rubber, 0.05 + i * p.w * 0.055);
+      part(new THREE.CylinderGeometry(p.w * 0.05, p.w * 0.065, H, 20).rotateX(Math.PI / 2), this.steel, H / 2); part(new THREE.SphereGeometry(p.w * 0.215, 40, 28), this.gold, H); g.position.copy(foot); this.tools.add(g);
+    }
+  }
+  glassy(map) { return map.userData.m ||= new THREE.MeshBasicMaterial({ map, toneMapped: false }); }
+  // The hand on the stick and on Boost.
+  controls(dt, e) {
+    const k = Math.min(1, dt * 22), l = this.lean; l.x += (this.hand.x - l.x) * k; l.y += (this.hand.y - l.y) * k; const N = this.out;
+    this.lever.quaternion.setFromUnitVectors(this.V.set(0, 0, 1), this.S.set(l.x * 0.8, N.y + l.y * 0.8 * N.z, N.z - l.y * 0.8 * N.y).normalize());
+    this.push.position.z += ((e.stick.boost ? -20.79 : -20.75) - this.push.position.z) * k;
   }
   lens() { const c = this.cam; c.fov = this.wide + this.kick * 9; c.aspect = this.w / this.h; c.setViewOffset(this.w, this.h, 0, this.shift, this.w, this.h); }
   burst(p, color, count, power) { const c = new THREE.Color(color); for (let i = 0; i < count; i++) { const b = this.bits[this.bi = (this.bi + 1) % BITS]; b.p = new THREE.Vector3(p.x, p.y, p.z); b.v = new THREE.Vector3().randomDirection().multiplyScalar(power * (0.3 + Math.random())); b.c = c; b.l = b.m = 0.5 + Math.random() * 0.9; } }
@@ -77,10 +116,11 @@ export class Sky {
     const g = e.ring; this.ring.visible = !!g; if (g) { this.ring.position.set(g.x, g.y, g.z); this.ring.lookAt(g.x + g.nx, g.y + g.ny, g.z + g.nz); this.spokes.rotation.z = T * 0.8; }
     const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= f.x * v * dt * 0.6; b.p.y -= f.y * v * dt * 0.6; b.p.z -= f.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
 
+    this.ground.uniforms.at.value.x += f.x * v * dt * 4e-6; this.ground.uniforms.at.value.y += f.z * v * dt * 4e-6; this.controls(dt, e);
     // The cabin leans a little against the turn, which gives it weight.
     this.shell.rotation.z = -e.roll * 0.02 + j(); this.shell.position.set(-e.turn * 0.05 + j() * 4, -e.nose * 0.05 + j() * 4, 0);
     this.alarm.intensity = e.over ? 3 : e.warned.length ? 14 * (0.55 + 0.45 * Math.sin(T * 14)) : 0;
-    const r = this.r; r.render(this.scene, c); r.autoClear = false; r.clearDepth(); r.render(this.cabin, this.eye); r.autoClear = true;
+    const r = this.r; r.render(this.scene, c); r.autoClear = false; r.clearDepth(); r.render(this.cabin, this.eye); r.clearDepth(); r.render(this.desk, this.near); r.autoClear = true;
   }
 
   // ---- the glass: marks over the world ----
@@ -90,6 +130,10 @@ export class Sky {
     const { w, h, low } = this, cx = w / 2, cy = low / 2, unit = low / 2 / Math.tan(this.cam.fov * Math.PI / 360) * h / low; g.clearRect(0, 0, w, h); if (e.over) return;
     g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff3d6b0'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); for (const s of [-1, 1]) { g.moveTo(cx + s * 7, cy); g.lineTo(cx + s * 20, cy); } g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 13); g.stroke();
     if (e.safe) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
+    if (e.flipped) {   // which way is up, as an arrow around the middle
+      const c = Math.cos(e.roll), s = Math.sin(e.roll), x = e.r.y * c + e.u.y * s, y = e.u.y * c - e.r.y * s; g.save(); g.translate(cx, cy); g.fillStyle = g.strokeStyle = '#fff3d6'; g.shadowColor = '#000'; g.shadowBlur = 6; g.font = '800 22px Rubik'; g.textAlign = 'center'; g.fillText('Upside down', 0, -34);
+      const a = Math.atan2(-y, x); g.fillText('Up', Math.cos(a) * 90, Math.sin(a) * 90 + 8); g.rotate(a); g.lineWidth = 6; g.beginPath(); g.moveTo(26, 0); g.lineTo(50, 0); g.stroke(); g.beginPath(); g.moveTo(68, 0); g.lineTo(46, -13); g.lineTo(46, 13); g.fill(); g.restore();
+    }
     // red corners: this one hits if nothing changes
     for (const q of e.warned) {
       const s = this.spot(q); if (s.behind) continue; const d = Math.hypot(q.x, q.y, q.z), r = Math.max(13, Math.min(low * 0.6, q.r / d * unit * 1.25)), l = r * 0.45; g.strokeStyle = RED; g.lineWidth = q.warn < 1.2 ? 5 : 3; g.beginPath();
@@ -106,7 +150,7 @@ export class Sky {
 // ---- instruments, drawn on small round canvases ----
 export function horizon(g, s, e) {
   const c = s / 2, pitch = Math.asin(Math.max(-1, Math.min(1, e.f.y))), roll = Math.atan2(e.r.y, e.u.y) + e.roll; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip(); g.translate(c, c); g.rotate(roll); const k = s * 0.75, y = pitch * k;
-  g.fillStyle = '#3f8fc9'; g.fillRect(-s, -s * 2 + y, s * 2, s * 2); g.fillStyle = '#8a5a34'; g.fillRect(-s, y, s * 2, s * 2); g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.moveTo(-s, y); g.lineTo(s, y);
+  g.fillStyle = '#17264d'; g.fillRect(-s, -s * 2 + y, s * 2, s * 2); g.fillStyle = '#3f9a68'; g.fillRect(-s, y, s * 2, s * 2); g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.moveTo(-s, y); g.lineTo(s, y);
   for (let i = -4; i <= 4; i++) if (i) { const l = s * (i % 2 ? 0.09 : 0.17); g.moveTo(-l, y - i * 0.2 * k); g.lineTo(l, y - i * 0.2 * k); } g.stroke(); g.restore();
   g.strokeStyle = '#ffc21a'; g.lineWidth = s * 0.045; g.lineCap = 'round'; g.beginPath(); g.moveTo(s * 0.2, c); g.lineTo(s * 0.38, c); g.lineTo(c, s * 0.59); g.lineTo(s * 0.62, c); g.lineTo(s * 0.8, c); g.stroke();
 }

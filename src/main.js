@@ -352,13 +352,13 @@ function takeOff(l) {
   const q = flying = { e: null, best: +store.get('Fly' + l) || 0, beep: 0, back: 0 }; q.e = new Flight(l, flightEvent);
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
-  const n = +store.get('Sticks') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Sticks', n + 1);
+  const n = +store.get('Cabins') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Cabins', n + 1);
   const coarse = matchMedia('(pointer:coarse)').matches, ring = () => { if (n < 3) hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'); };
-  setTimeout(() => { if (n < 3) hint(coarse ? 'Move the yellow circle with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow circle. Space is boost.', ring); }, 100);
+  setTimeout(() => { if (n < 3) hint(coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.', () => hint('The green planet is always below you. If it is overhead, you are upside down.', ring)); }, 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
 function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); letGo(); flying = null; engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
-function flightSize() { const y = $('dash').offsetHeight ? $('dash').getBoundingClientRect().top : flying.low || innerHeight * 0.65, g = $('glass'), k = Math.min(devicePixelRatio || 1, 1.5); flying.low = y; body.style.setProperty('--sill', y + 'px'); body.style.setProperty('--cards', '56px'); body.style.setProperty('--mid', y * 0.37 + 'px'); g.width = innerWidth * k; g.height = innerHeight * k; g.getContext('2d').setTransform(k, 0, 0, k, 0, 0); for (const n of ['horizon', 'radar']) $(n).width = $(n).height = 192; sky.resize(innerWidth, innerHeight, y); }
+function flightSize() { const y = $('dash').offsetHeight ? $('dash').getBoundingClientRect().top : flying.low || innerHeight * 0.65, g = $('glass'), k = Math.min(devicePixelRatio || 1, 1.5); flying.low = y; body.style.setProperty('--sill', y + 'px'); body.style.setProperty('--cards', '56px'); body.style.setProperty('--mid', y * 0.37 + 'px'); g.width = innerWidth * k; g.height = innerHeight * k; g.getContext('2d').setTransform(k, 0, 0, k, 0, 0); for (const n of ['horizon', 'radar']) $(n).width = $(n).height = 192; const box = n => $(n).getBoundingClientRect(); sky.resize(innerWidth, innerHeight, y, { stick: box('stick'), boost: box('boost'), horizon: box('horizon'), radar: box('radar'), speed: box('speed'), canvas: $ }); }
 function paintHull() { const n = flying.e.lives; $('hull').replaceChildren(...Array.from({ length: HULL }, (_, i) => el('i', i < n ? '' : 'gone'))); $('hull').setAttribute('aria-label', n + ' lives left'); }
 function flightEvent(type, x) {
   const { e } = flying;
@@ -381,13 +381,13 @@ function flightFrame(dt, now) {
   const { e } = flying, was = e.warned.length; if (document.hidden) dt = 0;
   if (!e.over) { steer(); e.tick(dt); } sky.draw(dt, e); view.pace(dt);
   if (body.dataset.screen !== 'flight') return;
-  sky.glass($('glass').getContext('2d'), e, 56); if (flying.odd = !flying.odd) horizon($('horizon').getContext('2d'), 192, e); else radar($('radar').getContext('2d'), 192, e);
+  sky.glass($('glass').getContext('2d'), e, 56); if (flying.odd = !flying.odd) horizon($('horizon').getContext('2d'), 192, e); else radar($('radar').getContext('2d'), 192, e); { const t = sky.dials[flying.odd ? 'horizon' : 'radar']; if (t) t.needsUpdate = true; }
   const p = points(e.score), v = String(Math.round(e.speed * 10)), b = !flying.best ? '' : e.score > flying.best ? 'New record' : 'Best ' + points(flying.best); if ($('points').textContent !== p) $('points').textContent = p; if ($('speed').firstChild.textContent !== v) $('speed').firstChild.textContent = v; if ($('topline').textContent !== b) $('topline').textContent = b;
   if (e.over) return; engineHum(0.35 + e.speed / 160);
   if (e.warned.length && (!was || now > flying.beep) && !e.safe) { const s = Math.min(...e.warned.map(q => q.warn)); if (now > flying.beep) { sfx.tick(s < 1.2); flying.beep = now + (s < 1.2 ? 120 : 260); } }
 }
 // Steering: a joystick, a circle to move with the finger or the mouse. Dragging on the window does the same, and a computer also has its keys.
-const knob = (x, y) => { const s = $('stick'), r = s.clientWidth * 0.3; s.firstElementChild.style.transform = `translate(${x * r}px,${-y * r}px)`; };
+const knob = (x, y) => { if (sky) sky.hand = { x, y }; };
 function steer() {
   const q = flying, k = q.e.stick, d = q.drag; let x = 0, y = 0;
   if (typed.size && !(typed.size === 1 && typed.has('boost'))) { x = typed.has('right') - typed.has('left'); y = typed.has('up') - typed.has('down'); }

@@ -10,6 +10,9 @@ test('the ship turns where the stick points', () => {
   assert(run({ x: 1 }).f.x > 0.1); assert(run({ x: 1 }).roll < -0.2); assert(run({ x: -1 }).f.x < -0.1); assert(run({ y: 1 }).f.y > 0.1); assert(run({ y: -1 }).f.y < -0.1); assert(run({ x: 0.3 }).f.x < run({ x: 1 }).f.x / 2); assert(run({ boost: true }).speed > FLIGHTS.normal.speed * 1.2);
 });
 test('it can loop all the way round, and levels its wings afterward', () => { const e = empty(); let back = false, home = false; e.stick.y = 1; for (let i = 0; i < 76; i++) { e.tick(0.1); if (e.f.z > 0.9) back = true; if (back && e.f.z < -0.9) home = true; } assert(back && home); e.stick.x = 1; e.tick(0.25); e.stick.x = e.stick.y = 0; for (let i = 0; i < 100; i++) e.tick(0.1); assert(Math.abs(e.r.y) < 0.05 && e.u.y > 0); for (const [a, b] of [[e.f, e.r], [e.f, e.u], [e.r, e.u]]) assert(Math.abs(a.x * b.x + a.y * b.y + a.z * b.z) < 1e-6); });
+test('it knows when it is upside down, and turns itself right side up when the stick is let go', () => {
+  const e = empty(); assert(!e.flipped); e.stick.y = 1; while (e.u.y > -0.9) e.tick(1 / 60); assert(e.flipped); e.stick.y = 0; let t = 0; while (e.flipped && t < 9) { e.tick(1 / 60); t += 1 / 60; } assert(t < 4, 'level after ' + t); for (let i = 0; i < 40; i++) e.tick(0.1); assert(!e.flipped && e.u.y > 0.8);
+});
 test('the joystick is quiet at the middle, gentle near it and full at the edge', () => {
   assert.deepEqual(push(0, 0), { x: 0, y: 0 }); assert.deepEqual(push(0.05, 0.05), { x: 0, y: 0 }); assert(push(0.5, 0).x > 0.3 && push(0.5, 0).x < 0.5); assert.equal(push(1, 0).x, 1); assert.equal(push(0, -1).y, -1); const d = push(0.6, 0.8); assert(Math.abs(d.x - 0.6) < 1e-9 && Math.abs(d.y - 0.8) < 1e-9);
 });

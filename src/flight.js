@@ -20,7 +20,7 @@ export function reach(q, t) {   // the surface on the side that faces the ship
 export class Flight {
   // event: hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
   constructor(level, event = () => {}, rnd = Math.random) {
-    Object.assign(this, { set: FLIGHTS[level], event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0 });
+    Object.assign(this, { set: FLIGHTS[level], event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false });
     this.r = { x: 1, y: 0, z: 0 }; this.u = { x: 0, y: 1, z: 0 }; this.f = { x: 0, y: 0, z: -1 };
     this.stick = { x: 0, y: 0, boost: false };      // x: right, y: nose up, both from -1 to 1
     this.speed = this.set.speed; this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
@@ -63,7 +63,7 @@ export class Flight {
     const sector = 1 + Math.floor(this.t / SECTOR); if (sector > this.sector) { this.sector = sector; for (let i = 0; i < 12 && this.rocks.length < MOST; i++) this.rocks.push(this.enter({})); this.event('sector', sector); }
     this.turn = toward(this.turn, k.x * TURN, dt * 7); this.nose = toward(this.nose, k.y * NOSE, dt * 7); this.roll = -this.turn / TURN * BANK;
     this.steer(f, r, u, dt);
-    this.trim();
+    this.trim(); if (u.y < -0.15) this.flipped = true; else if (u.y > 0.05) this.flipped = false;   // up is always away from the planet
     this.speed = toward(this.speed, s.speed * (1 + Math.min(0.7, (sector - 1) * 0.07)) * (k.boost ? 1.6 : 1), dt * 2);
     const v = this.speed, mx = f.x * v, my = f.y * v, mz = f.z * v; this.score += v * dt * (k.boost ? 1.5 : 1);
     if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.55, s.aim * 0.92 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
