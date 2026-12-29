@@ -1,7 +1,7 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FAR, MOST, RING, surface, axisOf, angleOf } from './flight.js';
+import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
 const RED = '#ff3420', BLUE = '#2fc4ff', DUST = 220, BOX = 110, BITS = 160;
@@ -47,7 +47,8 @@ export class Sky {
     const dust = new THREE.LineSegments(dg, new THREE.LineBasicMaterial({ color: '#a9c4e8', transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false })); dust.frustumCulled = false; S.add(dust);
 
     const lit = new THREE.MeshBasicMaterial({ color: BLUE, toneMapped: false }), ring = this.ring = new THREE.Group(); ring.add(new THREE.Mesh(new THREE.TorusGeometry(RING, 0.8, 10, 64), lit));
-    this.spokes = new THREE.Group(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, o = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 1.2), lit); o.position.set(Math.cos(a) * (RING + 2.4), Math.sin(a) * (RING + 2.4), 0); o.rotation.z = a - Math.PI / 2; this.spokes.add(o); } ring.add(this.spokes); S.add(ring);
+    this.spokes = new THREE.Group(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, o = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 1.2), lit); o.position.set(Math.cos(a) * (RING + 2.4), Math.sin(a) * (RING + 2.4), 0); o.rotation.z = a - Math.PI / 2; this.spokes.add(o); } ring.add(this.spokes); S.add(ring); this.lit = lit;
+    this.next = new THREE.Mesh(ring.children[0].geometry, new THREE.MeshBasicMaterial({ color: CREAM, transparent: true, opacity: 0.35, toneMapped: false })); S.add(this.next);   // the ring after this one
 
     this.bits = Array.from({ length: BITS }, () => ({ l: 0 })); this.bi = 0; const bg = this.bitG = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BITS * 3), 3)); bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BITS * 3), 3));
     const bits = new THREE.Points(bg, new THREE.PointsMaterial({ size: 3, map: view.glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); bits.frustumCulled = false; S.add(bits);
@@ -63,7 +64,7 @@ export class Sky {
   }
   // trip: a flight of the campaign (see TRIPS in story.js); without one, the usual sky.
   dress(trip) {
-    const l = this.look = trip?.look || PLAIN, U = this.ground.uniforms, P = this.to = trip ? GOALS[trip.goal] : null; ['low', 'high', 'rim'].forEach((n, i) => U[n].value.set(l.ground[i])); for (const o of this.others) o.visible = !trip;
+    const l = this.look = trip?.look || PLAIN, U = this.ground.uniforms, P = this.to = trip ? GOALS[trip.goal] : null; ['low', 'high', 'rim'].forEach((n, i) => U[n].value.set(l.ground[i])); for (const o of this.others) o.visible = !trip; this.lit?.color.set(trip ? CREAM : BLUE);
     this.sight.visible = !!P?.k; this.world.visible = !!P?.skin; if (P?.skin) { this.world.material.map = this.world.material.emissiveMap = this.skins[P.skin]; this.world.material.needsUpdate = true; }
     if (P?.k) { const V = this.sight.material.uniforms; V.k.value = P.k; V.moss.value = P.moss || 0; if (P.col) V.col.value.set(P.col); }
   }
@@ -124,8 +125,9 @@ export class Sky {
     const v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
     this.dust.forEach((p, i) => { p.set(wrap(p.x - f.x * v * dt), wrap(p.y - f.y * v * dt), wrap(p.z - f.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + f.x * len, p.y + f.y * len, p.z + f.z * len); }); A.needsUpdate = true;
 
-    if (e.goal) { const t = e.goal, d = Math.hypot(t.x, t.y, t.z), o = this.sight.visible ? this.sight : this.world; o.position.set(t.x, t.y, t.z).multiplyScalar(500 / d); if (o === this.sight) { o.lookAt(0, 0, 0); o.material.uniforms.t.value = T; } else o.rotation.y += dt * 0.03; o.scale.setScalar(500 * (o === this.sight ? 175 * (this.to.s || 1) : 100) / d); }
-    const g = e.ring; this.ring.visible = !!g; if (g) { this.ring.position.set(g.x, g.y, g.z); this.ring.lookAt(g.x + g.nx, g.y + g.ny, g.z + g.nz); this.spokes.rotation.z = T * 0.8; }
+    if (e.goal) { const t = e.goal, d = Math.hypot(t.x, t.y, t.z), o = this.sight.visible ? this.sight : this.world; o.position.set(t.x, t.y, t.z).multiplyScalar(500 / d); if (o === this.sight) { o.lookAt(0, 0, 0); o.material.uniforms.t.value = T; } else o.rotation.y += dt * 0.03; o.scale.setScalar(500 * (o === this.sight ? 175 * (this.to.s || 1) : 100) / Math.max(d, 230)); }
+    const g = e.ring; const g2 = e.gates[1]; this.next.visible = !!g2; if (g2) { this.next.position.set(g2.x, g2.y, g2.z); this.next.lookAt(g2.x + g2.nx, g2.y + g2.ny, g2.z + g2.nz); this.next.scale.setScalar(GATE / RING); }
+    this.ring.visible = !!g; if (g) { this.ring.scale.setScalar(e.wide / RING); this.ring.position.set(g.x, g.y, g.z); this.ring.lookAt(g.x + g.nx, g.y + g.ny, g.z + g.nz); this.spokes.rotation.z = T * 0.8; }
     const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= f.x * v * dt * 0.6; b.p.y -= f.y * v * dt * 0.6; b.p.z -= f.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
 
     this.ground.uniforms.at.value.x += f.x * v * dt * 4e-6; this.ground.uniforms.at.value.y += f.z * v * dt * 4e-6; this.controls(dt, e);
@@ -156,12 +158,12 @@ export class Sky {
     const arrow = s => { const dx = Math.cos(s.a), dy = Math.sin(s.a), k = Math.min(dx ? ((dx > 0 ? x1 : x0) - cx) / dx : 1e9, dy ? ((dy > 0 ? y1 : y0) - cy) / dy : 1e9), x = cx + dx * k, y = cy + dy * k; g.save(); g.translate(x, y); g.rotate(s.a); g.beginPath(); g.moveTo(17, 0); g.lineTo(-9, -14); g.lineTo(-3, 0); g.lineTo(-9, 14); g.fill(); g.restore(); return [x - dx * 34, y - dy * 26]; };
     if (e.goal) {   // the white mark of the place to fly to
       const s = this.spot(e.goal); g.save(); g.fillStyle = g.strokeStyle = CREAM; g.shadowColor = '#000'; g.shadowBlur = 5; const half = g.measureText(this.name).width / 2, inside = x => Math.max(14 + half, Math.min(w - 14 - half, x));
-      if (!s.behind && 105 / Math.hypot(e.goal.x, e.goal.y, e.goal.z) * unit > low * 0.3) { /* so close that nobody can miss it */ } else if (seen(s)) { const r = Math.max(20, 105 / Math.hypot(e.goal.x, e.goal.y, e.goal.z) * unit); g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.45; g.moveTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); g.arc(s.x, s.y, r, a, a + 0.67); } g.stroke(); g.fillText(this.name, inside(s.x), Math.min(y1, s.y + r + 18)); }
+      if (e.gates.length) { /* the rings come first */ } else if (!s.behind && 105 / Math.hypot(e.goal.x, e.goal.y, e.goal.z) * unit > low * 0.3) { /* so close that nobody can miss it */ } else if (seen(s)) { const r = Math.max(20, 105 / Math.hypot(e.goal.x, e.goal.y, e.goal.z) * unit); g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.45; g.moveTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); g.arc(s.x, s.y, r, a, a + 0.67); } g.stroke(); g.fillText(this.name, inside(s.x), Math.min(y1, s.y + r + 18)); }
       else { const [x, y] = arrow(s); g.fillText(this.name, inside(x), y + 5); } g.restore();
     }
     if (e.ring) {
-      const s = this.spot(e.ring); g.fillStyle = BLUE; const far = Math.round(Math.hypot(e.ring.x, e.ring.y, e.ring.z));
-      if (!seen(s)) arrow(s); else { const r = RING * 1.35 / far * unit; if (far > 60) g.fillText(far, s.x, Math.min(y1, s.y + r + 18)); }
+      const s = this.spot(e.ring); g.fillStyle = e.goal ? CREAM : BLUE; const far = Math.round(Math.hypot(e.ring.x, e.ring.y, e.ring.z));
+      if (!seen(s)) arrow(s); else { const r = e.wide * 1.35 / far * unit; if (far > 60 && !e.goal) g.fillText(far, s.x, Math.min(y1, s.y + r + 18)); }
     }
   }
 }
@@ -178,7 +180,7 @@ export function radar(g, s, e) {
   g.strokeStyle = '#2c6b48'; g.lineWidth = s * 0.012; g.beginPath(); for (const q of [0.5, 0.96]) { g.moveTo(c + c * q, c); g.arc(c, c, c * q, 0, 7); } g.moveTo(c, c); g.lineTo(c - s * 0.32, 0); g.moveTo(c, c); g.lineTo(c + s * 0.32, 0); g.stroke();
   const at = p => [c + (p.x * r.x + p.y * r.y + p.z * r.z) / R * c, c - (p.x * f.x + p.y * f.y + p.z * f.z) / R * c];
   for (const q of e.rocks) { if (Math.abs(q.x * u.x + q.y * u.y + q.z * u.z) > 45 + q.r || Math.hypot(q.x, q.y, q.z) > R) continue; const [x, y] = at(q); g.fillStyle = q.warn ? RED : '#6fd39a'; g.beginPath(); g.arc(x, y, Math.max(s * (q.warn ? 0.035 : 0.015), q.r / R * c), 0, 7); g.fill(); }
-  if (e.goal) { const [x, y] = at(e.goal), a = Math.atan2(y - c, x - c); g.fillStyle = CREAM; g.beginPath(); g.arc(c + Math.cos(a) * c * 0.88, c + Math.sin(a) * c * 0.88, s * 0.045, 0, 7); g.fill(); }
-  if (e.ring) { let [x, y] = at(e.ring); const d = Math.hypot(x - c, y - c), m = c * 0.86; if (d > m) { x = c + (x - c) / d * m; y = c + (y - c) / d * m; } g.strokeStyle = BLUE; g.lineWidth = s * 0.035; g.beginPath(); g.arc(x, y, s * 0.045, 0, 7); g.stroke(); }
+  if (e.goal && !e.ring) { const [x, y] = at(e.goal), a = Math.atan2(y - c, x - c); g.fillStyle = CREAM; g.beginPath(); g.arc(c + Math.cos(a) * c * 0.88, c + Math.sin(a) * c * 0.88, s * 0.045, 0, 7); g.fill(); }
+  if (e.ring) { let [x, y] = at(e.ring); const d = Math.hypot(x - c, y - c), m = c * 0.86; if (d > m) { x = c + (x - c) / d * m; y = c + (y - c) / d * m; } g.strokeStyle = e.goal ? CREAM : BLUE; g.lineWidth = s * 0.035; g.beginPath(); g.arc(x, y, s * 0.045, 0, 7); g.stroke(); }
   g.fillStyle = '#ffc21a'; g.beginPath(); g.moveTo(c, c - s * 0.07); g.lineTo(c + s * 0.05, c + s * 0.05); g.lineTo(c - s * 0.05, c + s * 0.05); g.fill(); g.restore();
 }

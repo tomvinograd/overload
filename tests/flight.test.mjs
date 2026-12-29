@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert';
-import * as THREE from 'three'; import { Flight, FLIGHTS, FAR, HULL, SHIP, autopilot, push, NEAR, reach, axisOf, angleOf } from '../src/flight.js'; import { stone } from '../src/sky.js';
+import * as THREE from 'three'; import { Flight, FLIGHTS, FAR, HULL, SHIP, autopilot, push, NEAR, GATE, reach, axisOf, angleOf } from '../src/flight.js'; import { stone } from '../src/sky.js';
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const fly = (level, seed, hands, most = 120) => { const log = [], e = new Flight(level, (t, x) => log.push([t, x]), seeded(seed)); while (!e.over && e.t < most) { hands?.(e); e.step(1 / 60); } return { e, log }; };
 const middle = l => l.sort((a, b) => a - b)[l.length >> 1];
@@ -16,6 +16,10 @@ test('it knows when it is upside down, and turns itself right side up when the s
 test('a flight to a place: it has to be steered to, and ends there', () => {
   const set = { n: 0, speed: 60, aim: 1e9, drift: 0, far: 2000 }, go = hands => { const log = [], e = new Flight(set, t => log.push(t), seeded(4)); e.ringIn = 1e9; while (!e.over && e.t < 90) { hands?.(e); e.step(1 / 60); } return { e, log }; };
   const a = go(e => autopilot(e, false)); assert(a.e.arrived && !a.e.lives !== true); assert.equal(a.log.at(-1), 'arrived'); assert(a.e.t > 20 && a.e.t < 45, String(a.e.t)); assert(a.e.done() > 0.99); const b = go(); assert(!b.e.arrived, 'without steering it is missed'); assert(NEAR > 0 && !new Flight('easy').goal);
+});
+test('a flight with rings ends only after every ring; a missed one waits', () => {
+  const set = { n: 0, speed: 60, aim: 1e9, drift: 0, far: 2400, rings: 6 }; for (let s = 1; s < 9; s++) { const log = [], e = new Flight(set, t => log.push(t), seeded(s)); assert.equal(e.gates.length, 6); while (!e.over && e.t < 120) { autopilot(e, false); e.step(1 / 60); } assert(e.arrived, 'seed ' + s); assert.equal(log.filter(t => t === 'ring').length, 6); assert.equal(log.at(-1), 'arrived'); }
+  const log = [], e = new Flight(set, t => log.push(t), seeded(3)); Object.assign(e.goal, { x: 0, y: 0, z: -100 }); e.step(1 / 60); assert(!e.arrived, 'the goal alone is not enough'); Object.assign(e.ring, { x: 60, y: 0, z: -1 }); const first = e.ring; for (let i = 0; i < 600; i++) e.step(1 / 60); assert(log.includes('missed')); assert(e.ring === first && e.gates.length === 6 && e.wide > GATE);
 });
 test('the joystick is quiet at the middle, gentle near it and full at the edge', () => {
   assert.deepEqual(push(0, 0), { x: 0, y: 0 }); assert.deepEqual(push(0.05, 0.05), { x: 0, y: 0 }); assert(push(0.5, 0).x > 0.3 && push(0.5, 0).x < 0.5); assert.equal(push(1, 0).x, 1); assert.equal(push(0, -1).y, -1); const d = push(0.6, 0.8); assert(Math.abs(d.x - 0.6) < 1e-9 && Math.abs(d.y - 0.8) < 1e-9);

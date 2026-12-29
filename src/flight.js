@@ -6,6 +6,7 @@ export const FLIGHTS = {
   hard: { n: 280, speed: 80, aim: 1.05, drift: 10 },
 };
 export const MOST = 340, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45, NEAR = 260;
+export const GATE = 26;
 const TURN = 0.95, NOSE = 0.85, SAFE = 2, SECTOR = 20, WARN = 2.1;
 const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k)), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const spin = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); for (const i of ['x', 'y', 'z']) { const p = a[i], q = b[i]; a[i] = p * c + q * s; b[i] = q * c - p * s; } };   // a turns toward b
@@ -18,14 +19,22 @@ export function reach(q, t) {   // the surface on the side that faces the ship
 }
 
 export class Flight {
-  // level: a name, or numbers of its own. With far among them the flight has a goal that far away, and ends when the ship is NEAR it.
-  // event: arrived, hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
+  // level: a name, or numbers of its own. With far among them the flight has a goal that far away, and ends when the ship is NEAR it, after every one of its rings.
+  // event: arrived, missed (a ring that has to be flown through is behind now), hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
   constructor(level, event = () => {}, rnd = Math.random) {
-    Object.assign(this, { set: FLIGHTS[level] || level, event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false, arrived: false, goal: null });
+    Object.assign(this, { set: FLIGHTS[level] || level, event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false, arrived: false, goal: null, gates: [], wide: RING });
     this.r = { x: 1, y: 0, z: 0 }; this.u = { x: 0, y: 1, z: 0 }; this.f = { x: 0, y: 0, z: -1 };
-    const { far } = this.set; if (far) this.goal = { x: far * 0.22, y: far * 0.08, z: -far * 0.972, far };   // a little to the side: it has to be steered to
+    const { far } = this.set; if (far) this.goal = { x: far * 0.13, y: far * 0.08, z: -far * 0.988, far };   // a little to the side: it has to be steered to
+    if (far && this.set.rings) this.lay(this.set.rings);
     this.stick = { x: 0, y: 0, boost: false };      // x: right, y: nose up, both from -1 to 1
     this.speed = this.set.speed; this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
+  }
+  // The rings of a flight to a goal: along the way there, each a little off the line. Only the first of them counts, and it waits until it is flown through.
+  lay(n) {
+    const g = this.goal, d = Math.hypot(g.x, g.y, g.z), way = d - NEAR; this.wide = GATE; let side = this.rnd() < 0.5 ? 1 : -1;
+    const at = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1) * way / d, off = i ? 25 + this.rnd() * 35 : 12; side = -side; return { x: g.x * k + side * off, y: g.y * k + (this.rnd() - 0.5) * off * 1.2, z: g.z * k, t: 0 }; });
+    at.forEach((p, i) => { const a = at[i - 1] || { x: 0, y: 0, z: 0 }, b = at[i + 1] || g, x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z); Object.assign(p, { nx: x / l, ny: y / l, nz: z / l }); });
+    this.gates = at; this.ring = at[0]; this.all = n;
   }
   steer(f, r, u, dt) {
     spin(f, r, this.turn * dt); spin(f, u, this.nose * dt);
@@ -70,7 +79,8 @@ export class Flight {
     const v = this.speed, mx = f.x * v, my = f.y * v, mz = f.z * v; this.score += v * dt * (k.boost ? 1.5 : 1);
     if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.55, s.aim * 0.92 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
     this.bounce();
-    const to = this.goal; if (to) { to.x -= mx * dt; to.y -= my * dt; to.z -= mz * dt; if (Math.hypot(to.x, to.y, to.z) < NEAR) { this.over = this.arrived = true; this.warned.length = 0; this.event('arrived'); return; } }
+    const to = this.goal; if (to) { to.x -= mx * dt; to.y -= my * dt; to.z -= mz * dt; for (const q of this.gates) if (q !== this.ring) { q.x -= mx * dt; q.y -= my * dt; q.z -= mz * dt; }
+      if (!this.gates.length && Math.hypot(to.x, to.y, to.z) < NEAR) { this.over = this.arrived = true; this.warned.length = 0; this.event('arrived'); return; } }
 
     this.warned.length = 0;
     for (const q of this.rocks) {
@@ -88,14 +98,16 @@ export class Flight {
       const w2 = wx * wx + wy * wy + wz * wz, when = -(q.x * wx + q.y * wy + q.z * wz) / w2, meet = when > 0 && when < WARN + q.r / v && Math.hypot(q.x + wx * when, q.y + wy * when, q.z + wz * when) < q.r + SHIP + (q.sure > 0.12 ? 2 : 0.5);
       q.sure = Math.max(0, Math.min(0.3, q.sure + (meet ? dt : -dt * 1.5))); if (q.sure > 0.12 && when > 0) { q.warn = Math.max(0.01, when); this.warned.push(q); }
     }
-    const g = this.ring; if (!g) { if ((this.ringIn -= dt) <= 0) this.newRing(); return; }
+    const g = this.ring; if (!g) { if (!to && (this.ringIn -= dt) <= 0) this.newRing(); return; }
     const side = () => g.x * g.nx + g.y * g.ny + g.z * g.nz, was = side(); g.t += dt; g.x -= mx * dt; g.y -= my * dt; g.z -= mz * dt; const l = Math.hypot(g.x, g.y, g.z);
-    if (was > 0 !== side() > 0 && l < RING) { this.ring = null; this.ringIn = 2.5; const back = this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
+    if (was > 0 !== side() > 0 && l < this.wide) { if (to) this.wide = GATE; this.gates.shift(); this.ring = this.gates[0] || null; this.ringIn = 2.5; const back = this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
+    // A missed ring grows, and so does one that takes long, so that nobody is stuck at it.
+    else if (to) { if (g.t > 15) this.wide = Math.min(95, this.wide + dt * 4); const ahead = dot(g, f) > 0; if (g.ahead && !ahead && l < 200) { this.wide = Math.max(this.wide, Math.min(70, this.wide + 11)); this.event('missed'); } g.ahead = ahead; }
     else if (l > 420) { this.ring = null; this.ringIn = 1.5; }
   }
   // The way still to go, and the part of it that is done.
   left() { const g = this.goal; return Math.max(0, Math.hypot(g.x, g.y, g.z) - NEAR); }
-  done() { return 1 - this.left() / (this.goal.far - NEAR); }
+  done() { return this.all ? (this.all - this.gates.length) / (this.all + 1) : 1 - this.left() / (this.goal.far - NEAR); }
   // Keeps the three directions square to each other after many small turns.
   trim() {
     const { f, r, u } = this, unit = a => { const l = Math.hypot(a.x, a.y, a.z); a.x /= l; a.y /= l; a.z /= l; }; unit(f); const d = dot(r, f); for (const i of ['x', 'y', 'z']) r[i] -= f[i] * d; unit(r);
@@ -107,8 +119,9 @@ export class Flight {
 export function push(x, y) { const m = Math.hypot(x, y), v = Math.min(1, Math.max(0, m - 0.08) / 0.87) ** 1.25; return v ? { x: x / m * v, y: y / m * v } : { x: 0, y: 0 }; }
 
 // A simple pilot for the tests: turns away from the nearest danger, otherwise toward the ring or the goal.
-export function autopilot(e, rings = true) {
-  const w = [...e.warned].sort((x, y) => x.warn - y.warn)[0], one = v => Math.max(-1, Math.min(1, v)); let x = 0, y = 0; const to = (rings && e.ring) || e.goal;
-  if (w) { x = -dot(w, e.r) || 1; y = -dot(w, e.u); const m = Math.hypot(x, y); x /= m; y /= m; } else if (to) { const far = Math.max(1, dot(to, e.f)); x = one(dot(to, e.r) / far * 4); y = one(dot(to, e.u) / far * 4); }
+export function autopilot(e, rings = true, pull = 4) {   // pull: how hard it steers for a small error; a slow hand has to be gentle
+  const w = [...e.warned].sort((x, y) => x.warn - y.warn)[0], one = v => Math.max(-1, Math.min(1, v)); let x = 0, y = 0; const to = ((rings || e.gates.length) && e.ring) || e.goal;
+  if (w) { x = -dot(w, e.r) || 1; y = -dot(w, e.u); const m = Math.hypot(x, y); x /= m; y /= m; } else if (to) { const on = dot(to, e.f), far = Math.max(1, on), off = Math.hypot(dot(to, e.r), dot(to, e.u)); if (e.gates.length && on < off && Math.hypot(on, off) < 150) { e.stick.x = e.stick.y = 0; return; }   // too close to turn to: first away from it
+    x = one(dot(to, e.r) / far * pull); y = one(dot(to, e.u) / far * pull); }
   e.stick.x = x; e.stick.y = y;
 }
