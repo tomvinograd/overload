@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Dock } from '../src/dock.js'; import { Wave } from '../src/wave.js'; import { Duty } from '../src/duty.js'; import { Talk, TALKS, WORDS } from '../src/talk.js'; import { Flight } from '../src/flight.js';
+import { Dock } from '../src/dock.js'; import { Wave, rise } from '../src/wave.js'; import { Duty } from '../src/duty.js'; import { Talk, TALKS, WORDS } from '../src/talk.js'; import { Flight } from '../src/flight.js';
 import { TRIPS, CHAPTERS, ENDS, plot, eased, fill, NEED } from '../src/story.js'; import { docker, runner } from './new-pace.mjs';
 const fly = (e, pilot, most = 150) => { while (!e.over && e.t < most) { pilot?.(e); e.step(1 / 60); } return e; }, D = TRIPS.dock.fly, W = TRIPS.wave.fly;
 test('docking: slow and over the door is in; too fast or beside it is a bump and a life', () => {
@@ -7,10 +7,13 @@ test('docking: slow and over the door is in; too fast or beside it is a bump and
   assert.deepEqual(at(3, 0), [3, [['arrived', undefined]]]); assert.deepEqual(at(12, 0), [2, [['hit', 'Too fast']]]); assert.deepEqual(at(3, 5), [2, [['hit', 'Missed the door']]]);
   const idle = fly(new Dock(D)); assert(idle.over && !idle.arrived, 'doing nothing does not dock'); const n = (h, tries) => Array.from({ length: 60 }, () => fly(new Dock(eased(TRIPS.dock, tries)), docker(...h))).filter(e => e.arrived).length;
   assert(n([0.1, 0.1, 0.1], 0) > 35); assert(n([0.4, 0.4, 0.3], 0) < 30); assert(n([0.4, 0.4, 0.3], 3) > n([0.4, 0.4, 0.3], 0)); });
-test('the wave: it gets who does not boost, water costs a life, and a good pilot can get away', () => {
-  const said = [], idle = fly(new Wave({ ...W, n: 0 }, (t, x) => said.push(x?.why))); assert(idle.lives === 0 && said.includes('The wave got you'));
-  const w = [], e = new Wave({ ...W, n: 0 }, (t, x) => w.push(x?.why)); e.safe = 0; e.alt = 2.5; e.f = { x: 0, y: -0.2, z: -Math.sqrt(0.96) }; e.step(1 / 60); assert.equal(e.lives, 2); assert.equal(w[0], 'You hit the water'); assert(e.alt >= 3 && e.f.y > 0);
-  let won = 0; for (let i = 0; i < 16; i++) won += fly(new Wave(W), runner(0.1, 0.12)).arrived; assert(won > 8, won); for (const r of new Wave(W).rocks) assert(Math.hypot(r.x, r.y, r.z) < 361); });
+test('the wave: only holding Boost is not enough, the small waves and the water cost a life, and a good pilot can get away', () => {
+  const said = [], idle = fly(new Wave({ ...W, rows: 1e9 }, (t, x) => said.push(x?.why))); assert(idle.lives === 0 && said.includes('The wave got you'));
+  const wins = (hand, high, tries = 0) => Array.from({ length: 24 }, () => fly(new Wave(eased(TRIPS.wave, tries)), runner(...hand, high))).filter(e => e.arrived).length; assert(wins([0.1, 0.12], true) < 4); const first = wins([0.1, 0.12]); assert(first > 6, String(first)); assert(wins([0.1, 0.12], false, 2) > first);
+  const hit = (alt, h) => { const w = [], e = new Wave({ ...W, rows: 1e9 }, (t, x) => w.push(t === 'hit' ? x.why : t)); e.rowIn = 1e9; e.safe = 0; e.alt = alt; if (h) { e.swell(0, h, 60, 0); e.swells[0].up = 1; } e.step(1 / 60); return [e.lives, ...w]; };
+  assert.deepEqual(hit(2, 0), [2, 'splash', 'You hit the water']); assert.deepEqual(hit(20, 30), [2, 'splash', 'Into a wave']); assert.deepEqual(hit(34, 30), [3]); assert.equal(rise({ x: 0, z: 0, w: 60, h: 50, l: 50, skew: 0, up: 1 }, 61, 0), 0);
+  const w = [], e = new Wave({ ...W, rows: 1e9 }, t => w.push(t)); e.rowIn = 1e9; e.stick.boost = true; e.alt = 38; while (!e.dry) e.step(1 / 60); assert(e.t > 3 && e.t < 3.6 && w.includes('empty')); const fill = alt => { e.tank = 0; e.stick.boost = false; e.alt = alt; e.f = { x: 0, y: 0, z: -1 }; for (let i = 0; i < 60; i++) { e.gap = 300; e.step(1 / 60); } return e.tank; }; assert(fill(13) > fill(38) * 5);
+  e.gap = 222; w.length = 0; for (let i = 0; i < 200; i++) e.step(1 / 60); assert(e.under && w.filter(t => t === 'splash').length === 1, 'the crest closes over the ship through water'); });
 test('tasks in flight: every kind can be done, a wrong color starts again, and time runs out', () => {
   const said = [], d = new Duty({ every: 3, time: 8 }, t => said.push(t)), seen = new Set(); for (let n = 0; n < 30; n++) { while (!d.task) d.tick(0.05); const k = d.task; seen.add(k.kind); if (k.kind === 'seq') for (const i of k.want) d.press(i); if (k.kind === 'pump') for (let i = 0; i < k.want; i++) d.press(0); if (k.kind === 'flip') for (let i = 0; i < 4; i++) if ((k.now ^ k.want) >> i & 1) d.press(i); assert(!d.task, k.kind); }
   assert.equal(d.done, 30); assert.equal(seen.size, 3); d.task = { kind: 'seq', want: [0, 1, 2], prog: 0, left: 1, total: 1 }; d.press(0); d.press(3); assert.equal(d.task.prog, 0); assert.equal(said.at(-1), 'wrong'); d.tick(1.1); assert.equal(said.at(-1), 'miss');

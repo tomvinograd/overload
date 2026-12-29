@@ -168,3 +168,4 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 @media (orientation:landscape) and (max-height:500px){#talk{gap:6px;padding:10px 20px;bottom:6px}#talk h1{font-size:36px}#talkask{min-height:1.4em;font-size:18px}#word{min-height:40px}#word .dot{width:32px;height:32px}#talkpads button{height:56px}#talkpads.words{flex-direction:row}#talkpads.words button{flex:1}#duty{width:min(340px,46vw);margin-right:12px}#dutypads button{height:50px}#talestars svg{width:40px;height:40px}}
 #boost.dry{opacity:.55;font-size:18px}
 #tale:has(#talestars:not([hidden])){max-height:calc(100dvh - 24px)}
+#boost.tank{position:relative}#boost.tank::after{content:"";position:absolute;left:14%;right:14%;bottom:14%;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ink) calc(var(--tank,1)*100%),#0003 0)}

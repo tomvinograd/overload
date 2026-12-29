@@ -101,8 +101,8 @@ export const TRIPS = {
   dock: { kind: 'dock', name: 'Two doors', to: 'Knock', goal: 'lantern', place: 'lantern', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#7468ad' }, fly: { far: 125, door: 11, spin: 0.6, room: 2.2, soft: 5, gust: 9.5 },
     pages: [['', 'Knock wants to meet you. Its door goes round and round, like everything on its ship.'], ['Tobi', 'Follow the door with the stick, come close with Boost, and touch it softly. Softly is not how we usually do things.']],
     beats: [[0.25, 'Knock', 'Slow. Slow is good.'], [0.7, 'Tobi', 'Let go of Boost before we touch it.']] },
-  wave: { kind: 'wave', name: 'The wave', to: 'The sky', goal: 'hole', place: 'sea', look: { ground: ['#0b3a4a', '#17708c', '#9fd8de'], dial: '#17708c', rock: [0.07, 0.14, 0.34] }, fly: { n: 48, speed: 62, wave: 1.2, far: 4200 },
-    pages: [['', 'The sea pulls back. Behind you a wave stands up, and it does not stop standing up.'], ['Tobi', 'It is faster than we are. Use Boost when it comes close, and do not touch the water.']],
+  wave: { kind: 'wave', name: 'The wave', to: 'The sky', goal: 'hole', place: 'sea', look: { ground: ['#0b3a4a', '#17708c', '#9fd8de'], dial: '#17708c' }, fly: { rows: 150, speed: 62, wave: 1.17, far: 4300 },
+    pages: [['', 'The sea pulls back. Behind you a wave stands up, and it does not stop standing up.'], ['Tobi', 'It is faster than we are, and Boost runs out. Low over the water it fills up again. That is also where the other waves are. Sorry.']],
     beats: [[0.25, 'Tobi', 'I am not looking back. You are not looking back.'], [0.5, 'You', 'How high is it?'], [0.7, 'Tobi', 'Yes.']] },
   lasthome: { duty: { every: 4.5, time: 7 }, name: 'Play it loud', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 285, speed: 84, aim: 1.15, drift: 9, far: 3700, rings: 7, sway: 15, guards: 5 },
     pages: [['Tobi', 'The moss is breaking, but the song has to be played from close by. You fly. And do what the console asks. Both at once.'], ['', 'You put one hand on the stick, and the other on the console.']],
@@ -138,7 +138,7 @@ export const TRIPS = {
 // A failed try makes the next one a little easier.
 export function eased(t, tries) {
   const k = 0.86 ** tries, f = t.fly; if (t.kind === 'dock') return { ...f, spin: f.spin * k, room: f.room / k, soft: f.soft / k ** 0.5, gust: f.gust * k };
-  if (t.kind === 'wave') return { ...f, n: Math.round(f.n * k), wave: 1 + (f.wave - 1) * k, far: f.far * 0.94 ** tries };
+  if (t.kind === 'wave') return { ...f, rows: f.rows / k, wave: 1 + (f.wave - 1) * k, far: f.far * 0.94 ** tries };
   return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.94 ** tries, rings: Math.max(4, f.rings - tries) };
 }
 export const STEPS_FOR_TESTS = TRIPS;
