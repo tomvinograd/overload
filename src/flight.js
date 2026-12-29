@@ -1,83 +1,114 @@
 // The asteroid flight: rules only, no drawing. The ship stays at the origin and the rocks move past it.
-// Directions: x right, y up, -z ahead when yaw is 0. yaw grows to the left, pitch grows upward, roll grows when banking left.
+// The ship has three directions of its own: r to the right, u up, f ahead. It can turn and loop without end.
 export const FLIGHTS = {
-  easy: { n: 90, speed: 42, aim: 7, drift: 2 },
-  normal: { n: 170, speed: 54, aim: 3.2, drift: 5 },
-  hard: { n: 240, speed: 68, aim: 1.7, drift: 9 },
+  easy: { n: 170, speed: 54, aim: 2.7, drift: 3 },
+  normal: { n: 230, speed: 66, aim: 1.7, drift: 6 },
+  hard: { n: 280, speed: 80, aim: 1.05, drift: 10 },
 };
-export const MOST = 300, FAR = 360, SHIP = 2.2, RING = 14, HULL = 3, BANK = 0.75;
-const TURN = 0.85, NOSE = 0.8, STEEP = 1.05, SAFE = 2.4, SECTOR = 30, WARN = 2.4;
-const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k));
+export const MOST = 340, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45;
+const TURN = 0.95, NOSE = 0.85, SAFE = 2, SECTOR = 20, WARN = 2.1;
+const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k)), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const spin = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); for (const i of ['x', 'y', 'z']) { const p = a[i], q = b[i]; a[i] = p * c + q * s; b[i] = q * c - p * s; } };   // a turns toward b
+// How far the surface of a rock is from its middle, in a direction of the rock's own. The drawing uses the same numbers, so what looks like a hit is one.
+export const surface = (look, x, y, z) => { const s = [1, 4, 8, 2.5][look]; return 0.92 + 0.13 * Math.sin(x * 3 + s) * Math.cos(y * 3.4 + s * 2) + 0.08 * Math.sin(z * 6 + s * 3) + 0.04 * Math.sin(x * 11 + y * 9 + s); };
+export const axisOf = q => { const x = Math.sin(q.ax), y = Math.cos(q.ax), l = Math.hypot(1, 0.4); return [x / l, y / l, 0.4 / l]; }, angleOf = (q, t) => q.ax + t * q.spin;
+export function reach(q, t) {   // the surface on the side that faces the ship
+  const d = Math.hypot(q.x, q.y, q.z) || 1, x = -q.x / d, y = -q.y / d, z = -q.z / d, [a, b, c] = axisOf(q), w = -angleOf(q, t), C = Math.cos(w), S = Math.sin(w), k = (a * x + b * y + c * z) * (1 - C);
+  return q.r * surface(q.look, x * C + (b * z - c * y) * S + a * k, y * C + (c * x - a * z) * S + b * k, z * C + (a * y - b * x) * S + c * k);
+}
 
 export class Flight {
-  // event: hit (rock), dead, ring (true when it gave a life back), close, sector
+  // event: hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
   constructor(level, event = () => {}, rnd = Math.random) {
-    Object.assign(this, { set: FLIGHTS[level], event, rnd, t: 0, yaw: 0, pitch: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 4, over: false, aimIn: 5, ring: null, ringIn: 3, warned: [] });
-    this.keys = { left: false, right: false, up: false, down: false, boost: false, brake: false };
-    this.speed = this.set.speed; this.look();
-    this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
+    Object.assign(this, { set: FLIGHTS[level], event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0 });
+    this.r = { x: 1, y: 0, z: 0 }; this.u = { x: 0, y: 1, z: 0 }; this.f = { x: 0, y: 0, z: -1 };
+    this.stick = { x: 0, y: 0, boost: false };      // x: right, y: nose up, both from -1 to 1
+    this.speed = this.set.speed; this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
   }
-  look() { const c = Math.cos(this.pitch); this.f = { x: -Math.sin(this.yaw) * c, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * c }; }
-  // Two directions across the line of flight.
-  across() { const y = this.yaw, p = this.pitch; return [{ x: Math.cos(y), y: 0, z: -Math.sin(y) }, { x: Math.sin(y) * Math.sin(p), y: Math.cos(p), z: Math.cos(y) * Math.sin(p) }]; }
-  ahead(far, side, up) { const [a, b] = this.across(), f = this.f; return { x: f.x * far + a.x * side + b.x * up, y: f.y * far + a.y * side + b.y * up, z: f.z * far + a.z * side + b.z * up }; }
+  steer(f, r, u, dt) {
+    spin(f, r, this.turn * dt); spin(f, u, this.nose * dt);
+    // By itself the ship slowly turns its wings level, but not in a climb or a loop, or when it points straight up or down.
+    const flat = Math.hypot(r.y, u.y); if (flat > 0.3) spin(r, u, -Math.atan2(r.y, u.y) * dt * 0.7 * Math.max(0, 1 - Math.abs(this.nose) * 4));
+  }
+  ahead(far, side = 0, up = 0) { const { f, r, u } = this, o = {}; for (const i of ['x', 'y', 'z']) o[i] = f[i] * far + r[i] * side + u[i] * up; return o; }
   stone(k, r) {
-    const R = this.rnd, d = this.set.drift; k.r = r ?? (R() < 0.03 ? 22 + R() * 14 : 2.5 + 10 * R() ** 2); k.big = k.r > 20;
-    k.vx = (R() - 0.5) * d * 2; k.vy = (R() - 0.5) * d * 2; k.vz = (R() - 0.5) * d * 2; k.look = Math.floor(R() * 3); k.tone = R(); k.spin = (R() - 0.5) * 1.6; k.ax = R() * 6.28; k.front = true; return k;
+    const R = this.rnd, d = this.set.drift; k.r = r ?? (R() < 0.04 ? 22 + R() * 14 : 3 + 10 * R() ** 2); k.big = k.r > 20;
+    k.vx = (R() - 0.5) * d * 2; k.vy = (R() - 0.5) * d * 2; k.vz = (R() - 0.5) * d * 2; k.look = k.big ? 3 : Math.floor(R() * 3); k.tone = R(); k.spin = (R() - 0.5) * (k.big ? 0.2 : 1.6); k.ax = R() * 6.28; k.front = true; k.sure = 0; k.warn = 0; k.hunt = false; return k;
   }
   // At the start: anywhere, but with a clear way ahead.
-  scatter(k) {
-    for (;;) { const q = [0, 1, 2].map(() => (this.rnd() * 2 - 1) * FAR), d = Math.hypot(...q), side = Math.hypot(q[0], q[1]); if (d > FAR || d < 60 || (side < 45 && q[2] < 0)) continue; [k.x, k.y, k.z] = q; return this.stone(k); }
-  }
+  scatter(k) { for (;;) { const q = [0, 1, 2].map(() => (this.rnd() * 2 - 1) * FAR), d = Math.hypot(...q); if (d > FAR || d < 70 || (Math.hypot(q[0], q[1]) < 45 && q[2] < 0)) continue; [k.x, k.y, k.z] = q; return this.stone(k); } }
   // Later: in from the far edge ahead, evenly over what the ship flies into.
   enter(k) { const a = this.rnd() * 6.283, d = Math.sqrt(this.rnd()) * FAR * 0.95; Object.assign(k, this.ahead(Math.sqrt(FAR * FAR - d * d) * 0.99, Math.cos(a) * d, Math.sin(a) * d)); return this.stone(k); }
-  // One rock right in the way, so that flying straight is never safe. It takes the place of the one farthest behind.
+  // One rock that will be where the ship is about to be, also when it circles. It takes the place of the one farthest behind.
   aim() {
-    let k = null, least = -30; for (const q of this.rocks) { const d = q.x * this.f.x + q.y * this.f.y + q.z * this.f.z; if (d < least) { least = d; k = q; } } if (!k) return;
-    Object.assign(k, this.ahead(FAR * 0.97, (this.rnd() - 0.5) * 12, (this.rnd() - 0.5) * 12)); this.stone(k, 5 + this.rnd() * 7); k.vx *= 0.2; k.vy *= 0.2; k.vz *= 0.2;
+    let k = null, least = -30; for (const q of this.rocks) { const d = dot(q, this.f); if (d < least) { least = d; k = q; } } if (!k) return;
+    const f = { ...this.f }, r = { ...this.r }, u = { ...this.u }, p = { x: 0, y: 0, z: 0 }, T = 4, h = 0.1; for (let t = 0; t < T; t += h) { this.steer(f, r, u, h); for (const i in p) p[i] += f[i] * this.speed * h; }
+    const l = Math.hypot(p.x, p.y, p.z) || 1, off = () => (this.rnd() - 0.5) * 8, far = FAR * 0.97, d = l > 60 ? p : this.f, m = l > 60 ? l : 1;
+    k.x = d.x / m * far; k.y = d.y / m * far; k.z = d.z / m * far; this.stone(k, 5 + this.rnd() * 8); k.hunt = true;
+    k.vx = (p.x + off() - k.x) / T; k.vy = (p.y + off() - k.y) / T; k.vz = (p.z + off() - k.z) / T;
   }
-  newRing() {
-    const a = this.rnd() * 6.283, d = 30 + this.rnd() * 80, p = this.ahead(300, Math.cos(a) * d, Math.sin(a) * d * 0.6), l = Math.hypot(p.x, p.y, p.z);
-    this.ring = { ...p, nx: p.x / l, ny: p.y / l, nz: p.z / l };
+  newRing() { const a = this.rnd() * 6.283, d = 30 + this.rnd() * 90, p = this.ahead(320, Math.cos(a) * d, Math.sin(a) * d), l = Math.hypot(p.x, p.y, p.z); this.ring = { ...p, nx: p.x / l, ny: p.y / l, nz: p.z / l, t: 0 }; }
+  // Rocks bounce off each other. An eighth of them is looked at in every step.
+  bounce() {
+    const l = this.rocks; for (let i = this.turnNo++ % 8; i < l.length; i += 8) { const a = l[i]; for (const b of l) {
+      if (a === b) continue; const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, min = a.r + b.r; if (Math.abs(x) > min || Math.abs(y) > min || Math.abs(z) > min) continue; const d = Math.hypot(x, y, z) || 1; if (d >= min) continue;
+      const nx = x / d, ny = y / d, nz = z / d, hit = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz, A = a.r ** 3, B = b.r ** 3, wa = B / (A + B), wb = 1 - wa, gap = Math.min(min - d, 0.8);
+      a.x -= nx * gap * wa; a.y -= ny * gap * wa; a.z -= nz * gap * wa; b.x += nx * gap * wb; b.y += ny * gap * wb; b.z += nz * gap * wb;
+      if (hit < 0) { const j = hit * 1.6; a.vx += nx * j * wa; a.vy += ny * j * wa; a.vz += nz * j * wa; b.vx -= nx * j * wb; b.vy -= ny * j * wb; b.vz -= nz * j * wb; }
+    } }
   }
   tick(dt) { for (let left = Math.min(dt, 0.25); left > 1e-6 && !this.over; left -= 1 / 60) this.step(Math.min(left, 1 / 60)); }
   step(dt) {
-    const k = this.keys, s = this.set; this.t += dt; this.safe = Math.max(0, this.safe - dt);
+    const k = this.stick, s = this.set, { f, r, u } = this; this.t += dt; this.safe = Math.max(0, this.safe - dt);
     const sector = 1 + Math.floor(this.t / SECTOR); if (sector > this.sector) { this.sector = sector; for (let i = 0; i < 12 && this.rocks.length < MOST; i++) this.rocks.push(this.enter({})); this.event('sector', sector); }
-    // Steering: the ship banks first, and the bank turns it, as in a plane.
-    this.roll = toward(this.roll, (k.left - k.right) * BANK, dt * 5); this.turn = this.roll / BANK * TURN;
-    this.nose = toward(this.nose, (k.up - k.down) * NOSE, dt * 7);
-    this.yaw += this.turn * dt; this.pitch = Math.max(-STEEP, Math.min(STEEP, this.pitch + this.nose * dt)); if (k.up === k.down) this.pitch *= Math.exp(-dt * 0.3);
-    this.speed = toward(this.speed, s.speed * (1 + Math.min(0.5, (sector - 1) * 0.07)) * (k.boost && !k.brake ? 1.65 : k.brake && !k.boost ? 0.55 : 1), dt * 2);
-    this.look(); const f = this.f, v = this.speed, mx = f.x * v, my = f.y * v, mz = f.z * v; this.score += v * dt;
-    if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.8, s.aim * 0.9 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
+    this.turn = toward(this.turn, k.x * TURN, dt * 7); this.nose = toward(this.nose, k.y * NOSE, dt * 7); this.roll = -this.turn / TURN * BANK;
+    this.steer(f, r, u, dt);
+    this.trim();
+    this.speed = toward(this.speed, s.speed * (1 + Math.min(0.7, (sector - 1) * 0.07)) * (k.boost ? 1.6 : 1), dt * 2);
+    const v = this.speed, mx = f.x * v, my = f.y * v, mz = f.z * v; this.score += v * dt * (k.boost ? 1.5 : 1);
+    if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.55, s.aim * 0.92 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
+    this.bounce();
 
     this.warned.length = 0;
     for (const q of this.rocks) {
       const wx = q.vx - mx, wy = q.vy - my, wz = q.vz - mz; q.x += wx * dt; q.y += wy * dt; q.z += wz * dt;
-      const d = Math.hypot(q.x, q.y, q.z), front = q.x * f.x + q.y * f.y + q.z * f.z > 0, gap = d - q.r - SHIP; q.warn = 0;
+      const d = Math.hypot(q.x, q.y, q.z), front = dot(q, f) > 0; q.warn = 0;
       if (d > FAR) { this.enter(q); continue; }
-      if (gap < 0 && !this.safe) { this.lives--; this.safe = SAFE; this.event('hit', { x: q.x, y: q.y, z: q.z, r: q.r }); this.enter(q); if (!this.lives) { this.over = true; this.event('dead'); return; } continue; }
-      if (q.front && !front && gap > 0 && gap < 7 && !this.safe) { this.close++; this.score += 100; this.event('close'); }
+      const gap = d < q.r * 1.2 + 12 ? d - reach(q, this.t) - SHIP : 99;
+      if (gap < 0) {
+        const at = { x: q.x, y: q.y, z: q.z, r: q.r }; this.enter(q); if (this.safe) { this.event('smash', at); continue; }
+        this.lives--; this.safe = SAFE; this.event('hit', at); if (!this.lives) { this.over = true; this.event('dead'); return; } continue;
+      }
+      if (q.front && !front && gap < 7 && !this.safe) { this.close++; this.score += 100; this.event('close'); }
       q.front = front;
-      const w2 = wx * wx + wy * wy + wz * wz, when = -(q.x * wx + q.y * wy + q.z * wz) / w2;
-      if (when > 0 && when < WARN + q.r / v && Math.hypot(q.x + wx * when, q.y + wy * when, q.z + wz * when) < q.r + SHIP + 1) { q.warn = when; this.warned.push(q); }
+      // Only a rock that stays on course for a moment is marked, so that a turn does not light up everything it sweeps over.
+      const w2 = wx * wx + wy * wy + wz * wz, when = -(q.x * wx + q.y * wy + q.z * wz) / w2, meet = when > 0 && when < WARN + q.r / v && Math.hypot(q.x + wx * when, q.y + wy * when, q.z + wz * when) < q.r + SHIP + (q.sure > 0.12 ? 2 : 0.5);
+      q.sure = Math.max(0, Math.min(0.3, q.sure + (meet ? dt : -dt * 1.5))); if (q.sure > 0.12 && when > 0) { q.warn = Math.max(0.01, when); this.warned.push(q); }
     }
-    const g = this.ring;
-    if (!g) { if ((this.ringIn -= dt) <= 0) this.newRing(); return; }
-    const was = g.x * g.nx + g.y * g.ny + g.z * g.nz; g.x -= mx * dt; g.y -= my * dt; g.z -= mz * dt; const now = g.x * g.nx + g.y * g.ny + g.z * g.nz;
-    if (was > 0 && now <= 0) {
-      const inside = Math.hypot(g.x, g.y, g.z) < RING; this.ring = null; this.ringIn = 3;
-      if (inside) { const back = this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
-    } else if (Math.hypot(g.x, g.y, g.z) > 480) { this.ring = null; this.ringIn = 2; }
+    const g = this.ring; if (!g) { if ((this.ringIn -= dt) <= 0) this.newRing(); return; }
+    const side = () => g.x * g.nx + g.y * g.ny + g.z * g.nz, was = side(); g.t += dt; g.x -= mx * dt; g.y -= my * dt; g.z -= mz * dt; const l = Math.hypot(g.x, g.y, g.z);
+    if (was > 0 !== side() > 0 && l < RING) { this.ring = null; this.ringIn = 2.5; const back = this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
+    else if (l > 420) { this.ring = null; this.ringIn = 1.5; }
+  }
+  // Keeps the three directions square to each other after many small turns.
+  trim() {
+    const { f, r, u } = this, unit = a => { const l = Math.hypot(a.x, a.y, a.z); a.x /= l; a.y /= l; a.z /= l; }; unit(f); const d = dot(r, f); for (const i of ['x', 'y', 'z']) r[i] -= f[i] * d; unit(r);
+    u.x = r.y * f.z - r.z * f.y; u.y = r.z * f.x - r.x * f.z; u.z = r.x * f.y - r.y * f.x;
   }
 }
 
+// The way the phone is held, from its tilt sensor, as two angles: x grows when the right edge goes down, y when the top edge comes up.
+// turned: how far the screen itself is rotated (0, 90, 180, 270).
+export function held(beta, gamma, turned = 0) {
+  const R = Math.PI / 180, b = beta * R, g = gamma * R, a = turned * R, x = -Math.cos(b) * Math.sin(g), y = Math.sin(b), z = Math.cos(b) * Math.cos(g), sx = x * Math.cos(a) - y * Math.sin(a), sy = x * Math.sin(a) + y * Math.cos(a);
+  return { x: Math.asin(Math.max(-1, Math.min(1, -sx))) / R, y: Math.atan2(sy, z) / R };
+}
+// From the angle away from the rest position to the stick: nothing in the first 2 degrees, all of it at 20.
+export const tilt = d => { d = ((d + 540) % 360) - 180; const v = Math.min(1, Math.max(0, Math.abs(d) - 2) / 18); return Math.sign(d) * v ** 1.25; };
+
 // A simple pilot for the tests: turns away from the nearest danger, otherwise toward the ring.
 export function autopilot(e, rings = true) {
-  const k = e.keys, [a, b] = e.across(), dot = (p, q) => p.x * q.x + p.y * q.y + p.z * q.z; Object.assign(k, { left: false, right: false, up: false, down: false });
-  const w = [...e.warned].sort((x, y) => x.warn - y.warn)[0]; let x = 0, y = 0;
-  if (w) { x = -dot(w, a) || 1; y = -dot(w, b); if (Math.abs(x) > Math.abs(y)) y = 0; else x = 0; }
-  else if (rings && e.ring) { const far = Math.max(1, dot(e.ring, e.f)); x = dot(e.ring, a) / far; y = dot(e.ring, b) / far; if (Math.abs(x) < 0.04) x = 0; if (Math.abs(y) < 0.04) y = 0; }
-  k.right = x > 0; k.left = x < 0; k.up = y > 0; k.down = y < 0;
+  const w = [...e.warned].sort((x, y) => x.warn - y.warn)[0], one = v => Math.max(-1, Math.min(1, v)); let x = 0, y = 0;
+  if (w) { x = -dot(w, e.r) || 1; y = -dot(w, e.u); const m = Math.hypot(x, y); x /= m; y /= m; } else if (rings && e.ring) { const far = Math.max(1, dot(e.ring, e.f)); x = one(dot(e.ring, e.r) / far * 4); y = one(dot(e.ring, e.u) / far * 4); }
+  e.stick.x = x; e.stick.y = y;
 }

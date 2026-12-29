@@ -1,19 +1,19 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
-import { FAR, MOST, RING } from './flight.js';
+import { FAR, MOST, RING, surface, axisOf, angleOf } from './flight.js';
 
 const RED = '#ff3420', BLUE = '#2fc4ff', DUST = 220, BOX = 110, BITS = 160;
 const mat = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2, ...more });
-function stone(detail, s) {
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 0.92 + 0.16 * Math.sin(v.x * 3 + s) * Math.cos(v.y * 3.4 + s * 2) + 0.1 * Math.sin(v.z * 6 + s * 3) + 0.05 * Math.sin(v.x * 11 + v.y * 9 + s); p.setXYZ(i, v.x * n, v.y * n * 0.9, v.z * n); }
+export function stone(detail, look) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = surface(look, x, y, z); p.setXYZ(i, x * n, y * n, z * n); }
   g.computeVertexNormals(); return g;
 }
 
 export class Sky {
   constructor(view) {
     this.r = view.r; this.glow = view.glow; const S = this.scene = new THREE.Scene();
-    this.cam = new THREE.PerspectiveCamera(60, 1, 0.5, 1400); this.cam.rotation.order = 'YXZ';
+    this.cam = new THREE.PerspectiveCamera(60, 1, 0.5, 1400);
     S.add(view.dome.clone());
     const sunAt = new THREE.Vector3(-0.55, 0.42, -0.72), sun = new THREE.DirectionalLight('#ffe6c4', 3.4); sun.position.copy(sunAt); S.add(sun, new THREE.HemisphereLight('#6d8fc4', '#2a1c18', 0.75));
     const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.glow, color: '#ffe9c0', blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); disc.position.copy(sunAt).multiplyScalar(560); disc.scale.setScalar(190); S.add(disc);
@@ -24,7 +24,7 @@ export class Sky {
     for (const [skin, x, y, z, s] of [['gas', 0.5, 0.2, -0.85, 95], ['sea', -0.8, -0.12, 0.6, 60], ['earth', 0.9, 0.3, 0.45, 38]]) { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', { map: view.skins[skin], roughness: 1, metalness: 0 })); o.position.set(x, y, z).normalize().multiplyScalar(520); o.scale.setScalar(s); o.rotation.z = 0.35; S.add(o); }
 
     // the last shape is for the giants
-    this.stones = [stone(2, 1), stone(2, 4), stone(2, 8), stone(4, 2.5)].map(g => { const m = new THREE.InstancedMesh(g, mat('#ffffff', { roughness: 0.95, metalness: 0, flatShading: true }), MOST); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); S.add(m); return m; });
+    this.stones = [stone(2, 0), stone(2, 1), stone(2, 2), stone(3, 3)].map(g => { const m = new THREE.InstancedMesh(g, mat('#ffffff', { roughness: 0.95, metalness: 0, flatShading: true }), MOST); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); S.add(m); return m; });
     const dg = this.dustG = new THREE.BufferGeometry(); this.dust = Array.from({ length: DUST }, () => new THREE.Vector3((Math.random() - 0.5) * BOX, (Math.random() - 0.5) * BOX, (Math.random() - 0.5) * BOX)); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DUST * 6), 3));
     const dust = new THREE.LineSegments(dg, new THREE.LineBasicMaterial({ color: '#a9c4e8', transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false })); dust.frustumCulled = false; S.add(dust);
 
@@ -60,13 +60,13 @@ export class Sky {
   draw(dt, e) {
     this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over ? 0.15 : 1;
     this.shake = Math.max(0, this.shake - dt * 1.7); const sh = Math.min(1, this.shake) ** 2 * 0.05, j = () => (Math.random() - 0.5) * sh;
-    this.kick += ((e.keys.boost && !e.over ? 1 : e.keys.brake ? -0.5 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
-    c.rotation.set(e.pitch + j(), e.yaw + j(), e.roll + j()); c.updateMatrixWorld();
+    this.kick += ((e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
+    c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
 
     const n = [0, 0, 0, 0];
     for (const q of e.rocks) {
-      const kind = q.big ? 3 : q.look, m = this.stones[kind], d = Math.hypot(q.x, q.y, q.z), i = n[kind]++; this.V.set(q.x, q.y, q.z);
-      this.axis.set(Math.sin(q.ax), Math.cos(q.ax), 0.4).normalize(); this.Q.setFromAxisAngle(this.axis, q.ax + T * q.spin * (q.big ? 0.15 : 1)); this.S.setScalar(q.r * Math.min(1, (FAR - d) / 45 + 0.02));
+      const m = this.stones[q.look], d = Math.hypot(q.x, q.y, q.z), i = n[q.look]++; this.V.set(q.x, q.y, q.z);
+      this.Q.setFromAxisAngle(this.axis.set(...axisOf(q)), angleOf(q, e.t)); this.S.setScalar(q.r * Math.min(1, (FAR - d) / 45 + 0.02));
       m.setMatrixAt(i, this.M.compose(this.V, this.Q, this.S)); this.C.setHSL(0.06 + q.tone * 0.04, 0.12 + q.tone * 0.16, 0.36 + q.tone * 0.2); m.setColorAt(i, this.C);
     }
     this.stones.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
@@ -78,7 +78,7 @@ export class Sky {
     const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= f.x * v * dt * 0.6; b.p.y -= f.y * v * dt * 0.6; b.p.z -= f.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
 
     // The cabin leans a little against the turn, which gives it weight.
-    this.shell.rotation.z = -e.roll * 0.03 + j(); this.shell.position.set(e.turn * 0.06 + j() * 4, -e.nose * 0.05 + j() * 4, 0);
+    this.shell.rotation.z = -e.roll * 0.02 + j(); this.shell.position.set(-e.turn * 0.05 + j() * 4, -e.nose * 0.05 + j() * 4, 0);
     this.alarm.intensity = e.over ? 3 : e.warned.length ? 14 * (0.55 + 0.45 * Math.sin(T * 14)) : 0;
     const r = this.r; r.render(this.scene, c); r.autoClear = false; r.clearDepth(); r.render(this.cabin, this.eye); r.autoClear = true;
   }
@@ -89,6 +89,9 @@ export class Sky {
   glass(g, e, top) {
     const { w, h, low } = this, cx = w / 2, cy = low / 2, unit = low / 2 / Math.tan(this.cam.fov * Math.PI / 360) * h / low; g.clearRect(0, 0, w, h); if (e.over) return;
     g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff3d6b0'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); for (const s of [-1, 1]) { g.moveTo(cx + s * 7, cy); g.lineTo(cx + s * 20, cy); } g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 13); g.stroke();
+    // the dot shows how far the ship is being steered, so the middle is easy to find by eye
+    const { x: sx, y: sy } = e.stick; if (sx || sy) { g.fillStyle = '#ffc21a'; g.beginPath(); g.arc(cx + sx * 42, cy - sy * 42, 4.5, 0, 7); g.fill(); }
+    if (e.safe) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
     // red corners: this one hits if nothing changes
     for (const q of e.warned) {
       const s = this.spot(q); if (s.behind) continue; const d = Math.hypot(q.x, q.y, q.z), r = Math.max(13, Math.min(low * 0.6, q.r / d * unit * 1.25)), l = r * 0.45; g.strokeStyle = RED; g.lineWidth = q.warn < 1.2 ? 5 : 3; g.beginPath();
@@ -104,16 +107,16 @@ export class Sky {
 
 // ---- instruments, drawn on small round canvases ----
 export function horizon(g, s, e) {
-  const c = s / 2; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip(); g.translate(c, c); g.rotate(e.roll); const k = s * 0.75, y = e.pitch * k;
+  const c = s / 2, pitch = Math.asin(Math.max(-1, Math.min(1, e.f.y))), roll = Math.atan2(e.r.y, e.u.y) + e.roll; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip(); g.translate(c, c); g.rotate(roll); const k = s * 0.75, y = pitch * k;
   g.fillStyle = '#3f8fc9'; g.fillRect(-s, -s * 2 + y, s * 2, s * 2); g.fillStyle = '#8a5a34'; g.fillRect(-s, y, s * 2, s * 2); g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.moveTo(-s, y); g.lineTo(s, y);
   for (let i = -4; i <= 4; i++) if (i) { const l = s * (i % 2 ? 0.09 : 0.17); g.moveTo(-l, y - i * 0.2 * k); g.lineTo(l, y - i * 0.2 * k); } g.stroke(); g.restore();
   g.strokeStyle = '#ffc21a'; g.lineWidth = s * 0.045; g.lineCap = 'round'; g.beginPath(); g.moveTo(s * 0.2, c); g.lineTo(s * 0.38, c); g.lineTo(c, s * 0.59); g.lineTo(s * 0.62, c); g.lineTo(s * 0.8, c); g.stroke();
 }
 export function radar(g, s, e) {
-  const c = s / 2, R = 200, cos = Math.cos(e.yaw), sin = Math.sin(e.yaw); g.clearRect(0, 0, s, s); g.save(); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip(); g.fillStyle = '#08160f'; g.fillRect(0, 0, s, s);
+  const c = s / 2, R = 200, { r, u, f } = e; g.clearRect(0, 0, s, s); g.save(); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip(); g.fillStyle = '#08160f'; g.fillRect(0, 0, s, s);
   g.strokeStyle = '#2c6b48'; g.lineWidth = s * 0.012; g.beginPath(); for (const q of [0.5, 0.96]) { g.moveTo(c + c * q, c); g.arc(c, c, c * q, 0, 7); } g.moveTo(c, c); g.lineTo(c - s * 0.32, 0); g.moveTo(c, c); g.lineTo(c + s * 0.32, 0); g.stroke();
-  const at = p => [c + (p.x * cos - p.z * sin) / R * c, c + (p.x * sin + p.z * cos) / R * c];
-  for (const q of e.rocks) { if (Math.abs(q.y) > 45 + q.r || Math.hypot(q.x, q.z) > R) continue; const [x, y] = at(q); g.fillStyle = q.warn ? RED : '#6fd39a'; g.beginPath(); g.arc(x, y, Math.max(s * (q.warn ? 0.035 : 0.015), q.r / R * c), 0, 7); g.fill(); }
+  const at = p => [c + (p.x * r.x + p.y * r.y + p.z * r.z) / R * c, c - (p.x * f.x + p.y * f.y + p.z * f.z) / R * c];
+  for (const q of e.rocks) { if (Math.abs(q.x * u.x + q.y * u.y + q.z * u.z) > 45 + q.r || Math.hypot(q.x, q.y, q.z) > R) continue; const [x, y] = at(q); g.fillStyle = q.warn ? RED : '#6fd39a'; g.beginPath(); g.arc(x, y, Math.max(s * (q.warn ? 0.035 : 0.015), q.r / R * c), 0, 7); g.fill(); }
   if (e.ring) { let [x, y] = at(e.ring); const d = Math.hypot(x - c, y - c), m = c * 0.86; if (d > m) { x = c + (x - c) / d * m; y = c + (y - c) / d * m; } g.strokeStyle = BLUE; g.lineWidth = s * 0.035; g.beginPath(); g.arc(x, y, s * 0.045, 0, 7); g.stroke(); }
   g.fillStyle = '#ffc21a'; g.beginPath(); g.moveTo(c, c - s * 0.07); g.lineTo(c + s * 0.05, c + s * 0.05); g.lineTo(c - s * 0.05, c + s * 0.05); g.fill(); g.restore();
 }

@@ -1,7 +1,7 @@
 import { CHAPTERS, CHOICE, ENDS, fill } from './story.js';
 import { Engine, Practice, Story, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
-import { Flight, HULL } from './flight.js';
+import { Flight, HULL, held, tilt } from './flight.js';
 import { Sky, horizon, radar } from './sky.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
@@ -343,7 +343,7 @@ function report() {
 // ---- the asteroid flight ----
 // Free flight through moving rocks. The rules are in flight.js, the picture in sky.js; here are the buttons, the numbers and the sounds.
 let flown = 'normal';
-const FLYKEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'boost', ShiftLeft: 'brake', ShiftRight: 'brake' }, fingers = new Map(), typed = new Set();
+const FLYKEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'boost' }, typed = new Set();
 const points = n => Math.floor(n).toLocaleString('en-US');
 const askFlight = () => ask('Asteroid flight', 'Fly by hand and do not hit the rocks.', 'flight', [
   ['easy', bars(1), 'Easy', 'Slow, with room to turn', takeOff], ['normal', bars(2), 'Normal', 'More rocks, and they move', takeOff], ['hard', bars(3), 'Hard', 'Fast, and rocks everywhere', takeOff]]);
@@ -353,15 +353,19 @@ function takeOff(l) {
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
   const n = +store.get('Flights') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Flights', n + 1);
-  if (n < 3) hint(matchMedia('(pointer:coarse)').matches ? 'Hold the arrows to steer. Red corners: that rock will hit you.' : 'Steer with the arrow keys or W A S D. Space is boost, Shift is brake.', () => hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'));
+const coarse = matchMedia('(pointer:coarse)').matches, ring = () => { if (n < 3) hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'); };
+  feel(); try { screen.orientation?.lock?.(screen.orientation.type).catch(() => {}); } catch { /* only the installed app may hold the screen still */ }
+  // Whether the phone has a tilt sensor shows only when it speaks.
+  setTimeout(() => { if (flying !== q) return; if (!coarse) { if (n < 3) hint('Steer with the arrow keys or W A S D, or drag with the mouse. Space is boost.', ring); } else if (!q.pose) hint('No tilt sensor here. Drag on the window to steer.', ring); else if (n < 3) hint('Tilt the phone to steer. Tap the window to set a new middle.', ring); }, coarse ? 900 : 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
-function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); flying = null; letGo(); engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
-function flightSize() { const y = $('dash').offsetHeight ? $('dash').getBoundingClientRect().top : flying.low || innerHeight * 0.65, g = $('glass'), k = Math.min(devicePixelRatio || 1, 2); flying.low = y; body.style.setProperty('--sill', y + 'px'); body.style.setProperty('--cards', '56px'); body.style.setProperty('--mid', y * 0.37 + 'px'); g.width = innerWidth * k; g.height = innerHeight * k; g.getContext('2d').setTransform(k, 0, 0, k, 0, 0); for (const n of ['horizon', 'radar']) $(n).width = $(n).height = 256; sky.resize(innerWidth, innerHeight, y); }
+function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); letGo(); flying = null; removeEventListener('deviceorientation', tilted); try { screen.orientation?.unlock?.(); } catch { /* not held */ } engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
+function flightSize() { const y = $('dash').offsetHeight ? $('dash').getBoundingClientRect().top : flying.low || innerHeight * 0.65, g = $('glass'), k = Math.min(devicePixelRatio || 1, 1.5); flying.low = y; body.style.setProperty('--sill', y + 'px'); body.style.setProperty('--cards', '56px'); body.style.setProperty('--mid', y * 0.37 + 'px'); g.width = innerWidth * k; g.height = innerHeight * k; g.getContext('2d').setTransform(k, 0, 0, k, 0, 0); for (const n of ['horizon', 'radar']) $(n).width = $(n).height = 192; sky.resize(innerWidth, innerHeight, y); }
 function paintHull() { const n = flying.e.lives; $('hull').replaceChildren(...Array.from({ length: HULL }, (_, i) => el('i', i < n ? '' : 'gone'))); $('hull').setAttribute('aria-label', n + ' lives left'); }
 function flightEvent(type, x) {
   const { e } = flying;
-  if (type === 'hit') { paintHull(); $('hull').children[e.lives].classList.add('now'); sky.shake = 1.6; sky.burst({ x: x.x * 1.3, y: x.y * 1.3, z: x.z * 1.3 }, '#ffb060', 70, 22); sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4); if (e.lives) note(e.lives === 1 ? 'Last life' : e.lives + ' lives left', 'bad'); }
+  if (type === 'hit') { paintHull(); $('hull').children[e.lives].classList.add('now'); sky.shake = 1.6; sky.burst(x, '#ffb060', 70, 22); sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4); if (e.lives) note(e.lives === 1 ? 'Last life' : e.lives + ' lives left', 'bad'); }
+  if (type === 'smash') { sky.shake = Math.max(sky.shake, 0.5); sky.burst(x, '#cdbfa6', 30, 20); sfx.clunk(); buzz(20); }
   if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(BONUS, 0.25); note(x ? 'A life back' : '+500', 'good'); }
   if (type === 'close') { sfx.whoosh(); buzz(12); note('Close! +100', 'good'); }
   if (type === 'sector') { sfx.round(); note('Sector ' + x, 'good'); }
@@ -377,23 +381,39 @@ function crashed() {
 }
 function flightFrame(dt, now) {
   const { e } = flying, was = e.warned.length; if (document.hidden) dt = 0;
-  if (!e.over) e.tick(dt); sky.draw(dt, e); view.pace(dt);
+  if (!e.over) { steer(); e.tick(dt); } sky.draw(dt, e); view.pace(dt);
   if (body.dataset.screen !== 'flight') return;
-  sky.glass($('glass').getContext('2d'), e, 56); horizon($('horizon').getContext('2d'), 256, e); radar($('radar').getContext('2d'), 256, e);
+  sky.glass($('glass').getContext('2d'), e, 56); if (flying.odd = !flying.odd) horizon($('horizon').getContext('2d'), 192, e); else radar($('radar').getContext('2d'), 192, e);
   const p = points(e.score), v = String(Math.round(e.speed * 10)), b = !flying.best ? '' : e.score > flying.best ? 'New record' : 'Best ' + points(flying.best); if ($('points').textContent !== p) $('points').textContent = p; if ($('speed').firstChild.textContent !== v) $('speed').firstChild.textContent = v; if ($('topline').textContent !== b) $('topline').textContent = b;
   if (e.over) return; engineHum(0.35 + e.speed / 160);
   if (e.warned.length && (!was || now > flying.beep) && !e.safe) { const s = Math.min(...e.warned.map(q => q.warn)); if (now > flying.beep) { sfx.tick(s < 1.2); flying.beep = now + (s < 1.2 ? 120 : 260); } }
 }
-// Any finger may hold any button, and a thumb can slide from one to the next without lifting.
-function press() { if (!flying) return; const on = new Set([...fingers.values(), ...typed]); for (const b of $('dash').querySelectorAll('[data-fly]')) { const k = b.dataset.fly, v = on.has(k); if (v && !flying.e.keys[k]) { buzz(8); if (k === 'boost' && !flying.e.over) sfx.whoosh(); } flying.e.keys[k] = v; b.classList.toggle('on', v); } }
-function letGo() { fingers.clear(); typed.clear(); for (const b of $('dash').querySelectorAll('.on')) b.classList.remove('on'); if (flying) for (const k in flying.e.keys) flying.e.keys[k] = false; }
-const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-fly]')?.dataset.fly;
-$('dash').addEventListener('pointerdown', e => { const k = under(e); if (!k || !flying || flying.e.over) return; e.preventDefault(); $('dash').setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, k); press(); });
-$('dash').addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId)) { fingers.set(e.pointerId, k); press(); } });
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('dash').addEventListener(n, e => { if (fingers.delete(e.pointerId)) press(); });
-$('dash').addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('keydown', e => { if (!flying || body.dataset.screen !== 'flight' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') return show('menu'); const k = FLYKEYS[e.code]; if (!k) return; e.preventDefault(); if (e.repeat || flying.e.over) return; typed.add(k); press(); });
-addEventListener('keyup', e => { const k = FLYKEYS[e.code]; if (flying && k && typed.delete(k)) { e.preventDefault(); press(); } });
+// Steering: by tilting the phone; the way it is held at the start is the middle, and a tap on the window sets a new middle.
+// Without a tilt sensor (or without leave to use it) a finger or the mouse drags on the window, and a computer also has its keys.
+const pose = e => held(e.beta, e.gamma, screen.orientation?.angle ?? (window.orientation || 0));
+function tilted(e) {
+  if (!flying || e.beta === null || e.gamma === null) return; const q = flying, a = screen.orientation?.angle ?? 0; q.pose = pose(e);
+  if (!q.first) q.first = performance.now(); if (q.rest && q.turned !== a) q.rest = null; q.turned = a; if (!q.rest && performance.now() - q.first > 350) q.rest = q.pose;
+}
+function feel() {
+  if (!window.DeviceOrientationEvent) return; const on = () => addEventListener('deviceorientation', tilted);
+  if (DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && flying && on(), () => {}); else on();
+}
+function steer() {
+  const q = flying, k = q.e.stick, d = q.drag; let x = 0, y = 0;
+  if (typed.size && !(typed.size === 1 && typed.has('boost'))) { x = typed.has('right') - typed.has('left'); y = typed.has('up') - typed.has('down'); }
+  else if (d) { x = Math.max(-1, Math.min(1, (d.x - d.x0) / 80)); y = Math.max(-1, Math.min(1, (d.y0 - d.y) / 80)); }
+  else if (q.rest) { x = tilt(q.pose.x - q.rest.x); y = tilt(q.pose.y - q.rest.y); }
+  k.x = x; k.y = y; const b = typed.has('boost') || q.boost !== undefined; if (b && !k.boost && !q.e.over) { sfx.whoosh(); buzz(12); } k.boost = b; $('boost').classList.toggle('on', b);
+}
+function letGo() { typed.clear(); $('boost').classList.remove('on'); if (flying) { flying.drag = null; flying.boost = undefined; Object.assign(flying.e.stick, { x: 0, y: 0, boost: false }); } }
+$('boost').addEventListener('pointerdown', e => { if (!flying || flying.e.over) return; e.preventDefault(); $('boost').setPointerCapture?.(e.pointerId); flying.boost = e.pointerId; });
+$('glass').addEventListener('pointerdown', e => { if (!flying || flying.e.over) return; if (flying.rest) { flying.rest = flying.pose; sfx.click(); buzz(12); note('Centered', 'good'); return; } if (flying.drag) return; $('glass').setPointerCapture?.(e.pointerId); flying.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; });
+$('glass').addEventListener('pointermove', e => { const d = flying?.drag; if (d?.id === e.pointerId) { d.x = e.clientX; d.y = e.clientY; } });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) { $('boost').addEventListener(n, e => { if (flying?.boost === e.pointerId) flying.boost = undefined; }); $('glass').addEventListener(n, e => { if (flying?.drag?.id === e.pointerId) flying.drag = null; }); }
+$('deck').addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => { if (!flying || body.dataset.screen !== 'flight' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') return show('menu'); const k = FLYKEYS[e.code]; if (!k) return; e.preventDefault(); if (!e.repeat && !flying.e.over) typed.add(k); });
+addEventListener('keyup', e => { const k = FLYKEYS[e.code]; if (flying && k && typed.delete(k)) e.preventDefault(); });
 addEventListener('blur', () => { if (flying) letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && flying) letGo(); });
 
 // ---- the campaign ----
