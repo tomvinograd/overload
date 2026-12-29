@@ -20,10 +20,10 @@ export function reach(q, t) {   // the surface on the side that faces the ship
 }
 
 export class Flight {
-  // level: a name, or numbers of its own. With far among them the flight has a goal that far away, and ends when the ship is NEAR it, after every one of its rings.
-  // event: arrived, missed (a ring that has to be flown through is behind now), hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
+  // level: a name, or numbers of its own. With far among them the flight has a goal that far away, and ends when the ship is NEAR it, after it flew through its number of rings.
+  // event: arrived, missed (a ring is behind now; it does not count, and one more is waiting ahead), found (a missed ring was flown through after all), hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
   constructor(level, event = () => {}, rnd = Math.random) {
-    Object.assign(this, { set: FLIGHTS[level] || level, event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false, arrived: false, goal: null, gates: [], wide: RING });
+    Object.assign(this, { set: FLIGHTS[level] || level, event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false, arrived: false, goal: null, gates: [], past: [], wide: RING });
     this.r = { x: 1, y: 0, z: 0 }; this.u = { x: 0, y: 1, z: 0 }; this.f = { x: 0, y: 0, z: -1 };
     const { far } = this.set; if (far) this.goal = { x: far * 0.13, y: far * 0.08, z: -far * 0.988, far };   // a little to the side: it has to be steered to
     if (far && this.set.rings) this.lay(this.set.rings);
@@ -31,13 +31,18 @@ export class Flight {
     this.speed = this.set.speed; this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
   }
   // sway: how far a ring moves from side to side. guards: rocks that cross in front of each ring.
-  // The rings of a flight to a goal: along the way there, each a little off the line. Only the first of them counts, and it waits until it is flown through.
+  // The rings of a flight to a goal: along the way there, each a little off the line. Only the first of them counts. A missed one stays where it is (past): going back for it is a choice, and one more is laid at the end of the way.
   lay(n) {
     const g = this.goal, d = Math.hypot(g.x, g.y, g.z), way = d - NEAR; this.wide = GATE; let side = this.rnd() < 0.5 ? 1 : -1;
     const at = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1) * way / d, off = i ? 45 + this.rnd() * 45 : 20; side = -side; return { x: g.x * k + side * off, y: g.y * k + (this.rnd() - 0.5) * off * 1.2, z: g.z * k, t: 0 }; });
     at.forEach((p, i) => { const a = at[i - 1] || { x: 0, y: 0, z: 0 }, b = at[i + 1] || g, x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z); Object.assign(p, { nx: x / l, ny: y / l, nz: z / l }); });
-    for (const p of at) { const a = this.rnd() * 6.283; p.sx = Math.cos(a); p.sy = Math.sin(a) * 0.6; p.sz = -(p.sx * p.nx + p.sy * p.ny) / p.nz; p.w = 0.7 + this.rnd() * 0.5; p.at = this.rnd() * 6.283; }
-    this.gates = at; this.ring = at[0]; this.all = n;
+    at.forEach(p => this.swing(p)); this.gates = at; this.ring = at[0]; this.all = n; this.leg = { x: g.x / d, y: g.y / d, z: g.z / d, l: way / (n + 1), side };
+  }
+  swing(p) { const a = this.rnd() * 6.283; p.sx = Math.cos(a); p.sy = Math.sin(a) * 0.6; p.sz = -(p.sx * p.nx + p.sy * p.ny) / p.nz; p.w = 0.7 + this.rnd() * 0.5; p.at = this.rnd() * 6.283; }
+  // One more ring where the way ended, and the goal one leg farther. more = -1: the last ring is not needed any more.
+  extend(more = 1) {
+    const g = this.goal, w = this.leg, far = more * w.l * 0.6; if (more > 0) { const off = 45 + this.rnd() * 45, p = { x: g.x - w.x * NEAR - w.side * off, y: g.y - w.y * NEAR + (this.rnd() - 0.5) * off, z: g.z - w.z * NEAR, t: 0, nx: w.x, ny: w.y, nz: w.z }; w.side *= -1; this.swing(p); this.gates.push(p); } else this.gates.pop();
+    g.x += w.x * far; g.y += w.y * far; g.z += w.z * far; this.ring = this.gates[0] || null;
   }
   // Rocks from far behind are put around a ring that comes into sight, and drift across the way into it.
   guard(q) {
@@ -90,7 +95,7 @@ export class Flight {
     const v = this.speed, mx = f.x * v, my = f.y * v, mz = f.z * v; this.score += v * dt * (k.boost ? 1.5 : 1);
     if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.55, s.aim * 0.92 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
     this.bounce();
-    const to = this.goal; if (to) { to.x -= mx * dt; to.y -= my * dt; to.z -= mz * dt; for (const q of this.gates) if (q !== this.ring) { q.x -= mx * dt; q.y -= my * dt; q.z -= mz * dt; }
+    const to = this.goal; if (to) { to.x -= mx * dt; to.y -= my * dt; to.z -= mz * dt; for (const q of [...this.gates, ...this.past]) if (q !== this.ring) { const a = q.x * q.nx + q.y * q.ny + q.z * q.nz; q.x -= mx * dt; q.y -= my * dt; q.z -= mz * dt; if (q.lost && a > 0 !== q.x * q.nx + q.y * q.ny + q.z * q.nz > 0 && Math.hypot(q.x, q.y, q.z) < GATE) { this.past.splice(this.past.indexOf(q), 1); this.rings++; this.extend(-1); this.event('found'); } }
       for (const q of this.gates) { const v = Math.cos(this.t * q.w + q.at) * q.w * (s.sway || 0) * dt; q.x += q.sx * v; q.y += q.sy * v; q.z += q.sz * v; if (!q.guarded && Math.hypot(q.x, q.y, q.z) < FAR - 15) this.guard(q); }
       if (!this.gates.length && Math.hypot(to.x, to.y, to.z) < NEAR) { this.over = this.arrived = true; this.warned.length = 0; this.event('arrived'); return; } }
 
@@ -113,16 +118,16 @@ export class Flight {
     const g = this.ring; if (!g) { if (!to && (this.ringIn -= dt) <= 0) this.newRing(); return; }
     const side = () => g.x * g.nx + g.y * g.ny + g.z * g.nz, was = side(); g.t += dt; g.x -= mx * dt; g.y -= my * dt; g.z -= mz * dt; const l = Math.hypot(g.x, g.y, g.z);
     if (was > 0 !== side() > 0 && l < this.wide) { if (to) this.wide = GATE; this.gates.shift(); this.ring = this.gates[0] || null; this.ringIn = 2.5; const back = !to && this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
-    // A missed ring grows, and so does one that takes long, so that nobody is stuck at it.
-    else if (to) { if (g.t > 25) this.wide = Math.min(60, this.wide + dt * 2); const ahead = dot(g, f) > 0; if (g.ahead && !ahead && l < 200) { this.wide = Math.max(this.wide, Math.min(45, this.wide + 5)); this.event('missed'); } g.ahead = ahead; }
+    // Flown past: it does not count, and the next ring, a bigger one, is the one to reach. One that takes long grows.
+    else if (to) { if (side() <= 0) { g.lost = true; this.past.push(this.gates.shift()); if (this.past.length > 8) this.past.shift(); this.extend(); this.wide = Math.min(41, Math.max(this.wide, GATE) + 8); this.event('missed'); } else if (g.t > 25) this.wide = Math.min(60, this.wide + dt * 2); }
     else if (l > 420) { this.ring = null; this.ringIn = 1.5; }
   }
   // A life lost to something else than a rock.
   hurt(why) { if (this.over) return; this.lives--; this.safe = SAFE; this.event('hit', { ...this.ahead(6), r: 3, why }); if (!this.lives) { this.over = true; this.event('dead'); } }
-  hud() { return this.gates.length ? [`${this.all - this.gates.length}/${this.all}`, 'rings'] : [Math.floor(this.left()).toLocaleString('en-US'), 'to go']; }
+  hud() { return this.gates.length ? [`${this.rings}/${this.all}`, 'rings'] : [Math.floor(this.left()).toLocaleString('en-US'), 'to go']; }
   // The way still to go, and the part of it that is done.
   left() { const g = this.goal; return Math.max(0, Math.hypot(g.x, g.y, g.z) - NEAR); }
-  done() { return this.all ? (this.all - this.gates.length) / (this.all + 1) : 1 - this.left() / (this.goal.far - NEAR); }
+  done() { return this.all ? this.rings / (this.all + 1) : 1 - this.left() / (this.goal.far - NEAR); }
   // Keeps the three directions square to each other after many small turns.
   trim() {
     const { f, r, u } = this, unit = a => { const l = Math.hypot(a.x, a.y, a.z); a.x /= l; a.y /= l; a.z /= l; }; unit(f); const d = dot(r, f); for (const i of ['x', 'y', 'z']) r[i] -= f[i] * d; unit(r);

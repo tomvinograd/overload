@@ -361,8 +361,8 @@ function takeOff(l, trip) {
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
   const n = +store.get('Cabins') || 0, s = $('say'), coarse = matchMedia('(pointer:coarse)').matches; store.set('Cabins', n + 1);
-  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip?.t.kind === 'dock' ? 'Follow the white door with the stick. Boost brings you closer. Let go before you touch it.' : trip?.t.kind === 'wave' ? 'Boost runs out. Fly low over the water to fill it. Go over the small waves, or around the high ones.' : trip && `Fly through every white ring to reach ${trip.t.to[0].toLowerCase() === 't' ? 't' + trip.t.to.slice(1) : trip.t.to}.`,
-    trip?.dry && 'You gave Knock the spare fuel, so there is no Boost here.', q.duty && 'Red tasks come up over the console. Each one you miss costs a life.', n < 3 && !trip?.t.kind && 'The planet is always below you. If it is overhead, you are upside down.', n < 3 && !trip && 'Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'].filter(Boolean);
+  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip?.t.kind === 'dock' ? 'Follow the white door with the stick. Boost brings you closer. Let go before you touch it.' : trip?.t.kind === 'wave' ? 'Fly low over the water: Boost fills up in a second. Use it to stay ahead of the big wave.' : trip && `Fly through ${q.e.all} white rings to reach ${trip.t.to[0].toLowerCase() === 't' ? 't' + trip.t.to.slice(1) : trip.t.to}.`,
+    trip?.t.kind === 'wave' && 'The map floats on the water. Fly through it, low. Then we can go up.', trip?.dry && 'You gave Knock the spare fuel, so there is no Boost here.', q.duty && 'Red tasks come up over the console. Each one you miss costs a life.', n < 3 && !trip?.t.kind && 'The planet is always below you. If it is overhead, you are upside down.', n < 3 && !trip && 'Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'].filter(Boolean);
   const hint = () => { if (flying !== q || q.e.over) return; const text = hints.shift(); if (!text) { s.className = ''; return; } s.textContent = text; s.className = 'show'; q.quiet = performance.now() + 5200; clearTimeout(sayEnd); sayEnd = setTimeout(hint, trip ? 4200 : 5000); }; if (hints.length) q.quiet = Infinity; setTimeout(hint, 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
@@ -373,10 +373,15 @@ function flightEvent(type, x) {
   const { e, trip } = flying;
   if (type === 'hit') { paintHull(); $('hull').children[e.lives].classList.add('now'); sky.shake = 1.6; sky.burst(x, '#ffb060', 70, 22); sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4); if (trip) saga.on.lost++; if (x.why && e.lives) note(x.why, 'bad'); else if (e.lives) note(e.lives === 1 ? 'Last life' : e.lives + ' lives left', 'bad'); }
   if (type === 'smash') { sky.shake = Math.max(sky.shake, 0.5); sky.burst(x, '#cdbfa6', 30, 20); sfx.clunk(); buzz(20); }
-  if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(trip ? PAPER : BONUS, 0.25); note(x ? 'A life back' : !trip ? '+500' : e.gates.length ? `Ring ${e.all - e.gates.length} of ${e.all}` : 'All rings done', trip && !x ? '' : 'good'); }
+  if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(trip ? PAPER : BONUS, 0.25); note(x ? 'A life back' : !trip ? '+500' : e.rings < e.all ? `Ring ${e.rings} of ${e.all}` : 'All rings done', trip && !x ? '' : 'good'); }
   if (type === 'close') { sfx.whoosh(); buzz(12); note(flying.trip ? 'Close!' : 'Close! +100', 'good'); }
-  if (type === 'missed') { if (trip) saga.on.missed++; sfx.clunk(); note('Missed. Turn back', ''); }
+  if (type === 'missed') { if (trip) saga.on.missed++; sfx.clunk(); note(e.sea ? 'Missed. The map floats on' : 'Missed. On to the next', ''); }
+  if (type === 'found') { saga.on.missed = Math.max(0, saga.on.missed - 1); sfx.gold(); buzz(25); flash(PAPER, 0.25); note(`Ring ${e.rings} of ${e.all}`, ''); }
+  if (type === 'map') { sky.burst({ x: e.f.x * 14, y: -2, z: e.f.z * 14 }, '#ffd76a', 60, 16); sfx.gold(); buzz([30, 40, 30]); flash(PAPER, 0.3); note('You have the map', ''); if (e.under) { flying.quiet = performance.now() + 4000; say('Tobi', 'We have it! Boost, get out from under this wave!'); } }
   if (type === 'splash') { sky.wet.splash(x, innerWidth, flying.low); sfx.splash(x); buzz(30); }
+  if (type === 'slow') note('Water! Slower', '');
+  if (type === 'full') { sfx.done(); buzz(15); }
+  if (type === 'open') { sfx.gold(); buzz([30, 40, 30]); note('Pull up!', ''); }
   if (type === 'empty') { sfx.wrong(); note('Boost is empty', 'bad'); }
   if (type === 'arrived') landed();
   if (type === 'sector' && !flying.trip) { sfx.round(); note('Sector ' + x, 'good'); }
@@ -398,7 +403,7 @@ function flightFrame(dt, now) {
   sky.glass($('glass').getContext('2d'), e, 56); if (flying.odd = !flying.odd) horizon($('horizon').getContext('2d'), 192, e, sky.look.dial); else radar($('radar').getContext('2d'), 192, e); { const t = sky.dials[flying.odd ? 'horizon' : 'radar']; if (t) t.needsUpdate = true; }
   const { trip } = flying, [p, b] = trip ? e.hud() : [points(e.score), !flying.best ? '' : e.score > flying.best ? 'New record' : 'Best ' + points(flying.best)], v = String(Math.round(e.speed * 10)); if ($('points').textContent !== p) $('points').textContent = p; if ($('speed').firstChild.textContent !== v) $('speed').firstChild.textContent = v; if ($('topline').textContent !== b) $('topline').textContent = b;
   if (e.over) return; engineHum(0.35 + e.speed / 160);
-  if (trip) { const b = trip.t.beats[flying.beat]; if (b && now > flying.quiet && e.done() >= b[0]) { flying.beat++; flying.quiet = now + 4600; say(b[1], b[2]); } }
+  if (trip) { const b = trip.t.beats[flying.beat]; if (b && !(e.sea && e.got) && now > flying.quiet && e.done() >= b[0]) { flying.beat++; flying.quiet = now + 4600; say(b[1], b[2]); } }
   if (e.warned.length && (!was || now > flying.beep) && !e.safe) { const s = Math.min(...e.warned.map(q => q.warn)); if (now > flying.beep) { sfx.tick(s < 1.2); flying.beep = now + (s < 1.2 ? 120 : 260); } }
 }
 // A small task on the console while the pilot flies: its card, and only the buttons it needs.
