@@ -272,7 +272,7 @@ export class Cockpit {
     if (best) { this.shoot(best); return; }
     const p = this.local(e); if (!p) { if (this.act.sky(e.clientX, e.clientY)) return; if (this.rocks.size) this.laser(this.at(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2, 60)); return; }
     const { kind, x, y } = p, g = { kind, x, y }, col = COL.reduce((b, c, i) => Math.abs(x - c) < Math.abs(x - COL[b]) ? i : b, 0);
-    if ([...this.parts.values()].some(q => q.kind === kind)) return;     // its part is off
+    if ([...this.parts.values()].some(q => q.kind === kind && (kind !== 'seq' && kind !== 'switches' || q.task.part === col))) return;     // this piece is off
     if (kind === 'switches') { this.act.toggle(col); return; }
     if (kind === 'seq') { this.m.seq[col].on = 1; this.act.color(col); return; }
     if ([...this.grabs.values()].some(o => o.kind === kind)) return;     // one finger per control

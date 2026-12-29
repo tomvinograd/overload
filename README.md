@@ -2,7 +2,7 @@
 
 Play or install: https://tomvinograd.github.io/overload/
 
-A fast online game for 2 to 8 pilots (or one against the computer). You sit in the cockpit of a ship; every task on the console has a timer, and missing one costs one of your 3 lives. Parts of the console break off and float away. A loose part is no task: drag it back when a task needs it, or before. A game is 20-second rounds with a short break between them. In the break each pilot picks an attack: easy, medium or hard. In the next round blue tasks of that difficulty appear; they are optional, and finishing one sends the attack to a rival. Red tasks with a heart must be done, also those a rival sent: a miss costs a life. The last pilot flying wins.
+A fast online game for 2 to 8 pilots (or one against the computer). You sit in the cockpit of a ship; every task on the console has a timer, and missing one costs one of your 3 lives. Parts of the console break off and float away. A loose part is no task: drag it back when a task needs it, or before. With one color button or switch off, the other three still work. A game is 20-second rounds with a short break between them. In the break each pilot picks an attack: easy, medium or hard. In the next round blue tasks of that difficulty appear; they are optional, and finishing one sends the attack to a rival. Red tasks with a heart must be done, also those a rival sent: a miss costs a life. The last pilot flying wins.
 
 - `docs/index.html` is the whole game in one file. It also runs when opened from disk.
 - `src/engine.js` rules and pace, `src/cockpit.js` 3D view and controls, `src/net.js` rooms, `src/main.js` screens, `src/audio.js` sound.

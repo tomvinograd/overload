@@ -50,6 +50,7 @@ export function seconds(kind, t, factor = 1) {
   return Math.max(FLOOR[kind], BASE[kind] * pace(t).mult * factor);
 }
 
+const MANY = ['seq', 'switches'];     // controls of four pieces; one of them comes off, not all
 export class Engine {
   constructor(on = () => {}, rnd = Math.random) {
     this.on = on; this.rnd = rnd;
@@ -69,7 +70,9 @@ export class Engine {
     const lvl = Math.min(1, this.t / 100), level = ATTACKS[extra.attack]?.level || 1, hard = source === 'gold' ? level - 1 : source === 'attack' && level > 1 ? 1 : 0;
     const k = { id: ++this.ids, control, kind: control, source, prog: 0, ...extra };
     this.demand(k, control, lvl, hard);
-    k.total = k.left = seconds(k.kind, this.t, source === 'gold' ? GOLD_TIME[level - 1] : source === 'attack' ? 1.1 : 1) + (this.broken.has(control) ? seconds('fix', this.t) * REPAIR : 0);
+    // needs: this task is about the loose part, so it has to ask for it.
+    const p = this.broken.get(control); if (k.needs && p && !this.blocked(k)) { if (control === 'seq') k.want[this.int(0, k.want.length - 1)] = p.part; else k.want ^= 1 << p.part; }
+    k.total = k.left = seconds(k.kind, this.t, source === 'gold' ? GOLD_TIME[level - 1] : source === 'attack' ? 1.1 : 1) + (this.blocked(k) ? seconds('fix', this.t) * REPAIR : 0);
     this.tasks.push(k); this.last = control;
     this.on('task', k);
     return k;
@@ -77,8 +80,14 @@ export class Engine {
   // A part comes off, and goes back on.
   snap(control) {
     if (this.broken.has(control)) return;
-    const p = { id: 'p' + ++this.ids, control, part: control === 'switches' || control === 'seq' ? this.int(0, 3) : 0 };
+    const p = { id: 'p' + ++this.ids, control, part: MANY.includes(control) ? this.int(0, 3) : 0 };
     this.held[control] = false; this.broken.set(control, p); this.on('break', p);
+  }
+  // Four colors and four switches: with one of them off, the others still work. Only a task that needs the missing one has to wait for it.
+  off(control, i) { const p = this.broken.get(control); return !!p && (!MANY.includes(control) || p.part === i); }
+  blocked(k) {
+    const p = this.broken.get(k.control); if (!p) return false;
+    return k.control === 'seq' ? k.want.indexOf(p.part, k.prog) >= 0 : k.control === 'switches' ? ((k.want ^ this.ctl.switches) >> p.part & 1) === 1 : true;
   }
   attach(p) { if (!this.dead && this.broken.get(p.control) === p) { this.broken.delete(p.control); this.on('fixed', p); } }
   demand(k, control, lvl, hard) {
@@ -126,7 +135,7 @@ export class Engine {
       this.waiting.shift();
       if (w.fx) { this.fx[w.fx] = FX_SECONDS; this.on('fx', w.fx); }
       if (fix) this.snap(control);
-      this.make(control, 'attack', { attack: w.attack, from: w.from });
+      this.make(control, 'attack', { attack: w.attack, from: w.from, needs: fix });
     }
   }
   // The round is over: the console is cleared, but attacks that were not dealt with come back in the next one.
@@ -168,7 +177,7 @@ export class Engine {
     if ((this.roundLeft -= dt) <= 0) { this.rest(); return; }
     for (const f in this.fx) if ((this.fx[f] -= dt) <= 0) { delete this.fx[f]; this.on('fxend', f); }
     for (const k of [...this.tasks]) {
-      if (this.broken.has(k.control)) k.prog = 0;
+      if (this.broken.has(k.control) && !MANY.includes(k.control)) k.prog = 0;
       else if (k.kind === 'hold') {
         if (this.held.button) { k.prog += dt; if (k.prog >= k.want) { this.finish(k); continue; } } else k.prog = 0;
       } else if (k.control in this.ctl) {
@@ -204,11 +213,11 @@ export class Engine {
   // What the hands do.
   hold(control, on) { if (on && this.broken.has(control)) return; this.held[control] = on; if (control === 'button' && on) this.press(); }
   set(control, v) { if (this.broken.has(control) || this.ctl[control] === v) return false; this.ctl[control] = v; return true; }
-  toggle(i) { if (!this.broken.has('switches')) this.ctl.switches ^= 1 << i; }
+  toggle(i) { if (!this.off('switches', i)) this.ctl.switches ^= 1 << i; }
   press() { const k = this.busy('button'); if (k && k.kind === 'mash' && ++k.prog >= k.want) this.finish(k); }
   turn(rad) { if (this.broken.has('wheel')) return; const k = this.busy('wheel'); if (k?.kind === 'wheel') { k.prog += rad / (2 * Math.PI); if (Math.abs(k.prog) >= k.want) this.finish(k); } }
   color(i) {
-    const k = !this.broken.has('seq') && this.busy('seq'); if (k?.kind !== 'seq') return;
+    const k = !this.off('seq', i) && this.busy('seq'); if (k?.kind !== 'seq') return;
     if (k.want[k.prog] === i) { if (++k.prog >= k.want.length) this.finish(k); }
     else { k.prog = k.want[0] === i ? 1 : 0; this.on('wrong', k); }
   }
@@ -241,12 +250,12 @@ export class Practice extends Engine {
   give() {
     if (this.mode === 'learn') {
       const kind = LESSONS[this.step >> 1], free = this.step % 2 === 0;
-      if (kind === 'fix') { const c = [...this.broken.keys()][0] || this.pick(Object.keys(PARTS)); this.snap(c); this.make(c, 'normal', { free, lesson: 'fix' }); }
+      if (kind === 'fix') { const c = [...this.broken.keys()][0] || this.pick(Object.keys(PARTS)); this.snap(c); this.make(c, 'normal', { free, lesson: 'fix', needs: true }); }
       else this.make(kind === 'mash' || kind === 'hold' ? 'button' : kind, 'normal', { kind, free });
       return;
     }
-    const c = this.only; this.t = this.speed[c] || 0; if (c in PARTS && ++this.turns % 4 === 0) this.snap(c);
-    this.make(c, 'normal', { free: !(c in this.speed) });
+    const c = this.only, needs = c in PARTS && ++this.turns % 4 === 0; this.t = this.speed[c] || 0; if (needs) this.snap(c);
+    this.make(c, 'normal', { free: !(c in this.speed), needs });
   }
   finish(k) {
     this.bestRow = Math.max(this.bestRow, ++this.row); this.gap = 0.55;

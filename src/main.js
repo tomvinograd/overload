@@ -62,10 +62,10 @@ function addCard(k) {
 }
 function dropCard(k, how) { const q = cards.get(k); if (!q) return; cards.delete(k); q.c.classList.add(how); setTimeout(() => { q.c.remove(); room4rocks(); }, how === 'ok' ? 260 : 230); }
 function paintCards() {
-  for (const p of engine.broken.values()) { const k = engine.busy(p.control); p.color = !k ? null : k.source === 'gold' ? BONUS : MUST; }
+  for (const p of engine.broken.values()) { const k = engine.busy(p.control); p.color = !k || !engine.blocked(k) ? null : k.source === 'gold' ? BONUS : MUST; }
   for (const [k, q] of cards) {
     const u = Math.max(0, k.left / k.total), late = k.source !== 'gold' && !k.free && k.left < 2.6; q.i.style.transform = `scaleX(${u})`; q.c.classList.toggle('late', late);
-    const how = engine.broken.has(k.control) ? 'repair first' : q.how; if (how !== q.said) q.em.textContent = q.said = how;
+    const how = engine.blocked(k) ? 'repair first' : q.how; if (how !== q.said) q.em.textContent = q.said = how;
     let t = null;
     if (k.kind === 'mash' || k.kind === 'rocks') t = '×' + (k.want - k.prog);
     if (k.kind === 'wheel') t = '×' + Math.max(0, k.want - Math.abs(k.prog)).toFixed(1);
@@ -326,7 +326,7 @@ const TIP = {
 };
 function paintTip() {
   const e = engine, k = e.tasks[0], [b, s] = $('tip').children; if (!e.mode) return;
-  b.textContent = e.mode === 'all' ? '' : k ? TIP[e.broken.has(k.control) ? 'loose' : k.kind](k) : e.mode === 'one' && !e.only ? 'Touch a control to practice it' : '';
+  b.textContent = e.mode === 'all' ? '' : k ? TIP[e.blocked(k) ? 'loose' : k.kind](k) : e.mode === 'one' && !e.only ? 'Touch a control to practice it' : '';
   s.textContent = e.mode === 'learn' ? (!k ? '' : k.free ? 'Take your time, there is no timer yet' : 'Now before the time runs out') : e.mode === 'one' ? (e.only ? 'Touch another control to change' : 'For rocks, touch the window') : '';
   room4rocks();
 }
