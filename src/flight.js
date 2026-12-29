@@ -6,7 +6,7 @@ export const FLIGHTS = {
   hard: { n: 280, speed: 80, aim: 1.05, drift: 10 },
 };
 export const MOST = 340, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45, NEAR = 260;
-export const GATE = 26;
+export const GATE = 17;
 const TURN = 0.95, NOSE = 0.85, SAFE = 2, SECTOR = 20, WARN = 2.1;
 const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k)), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const spin = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); for (const i of ['x', 'y', 'z']) { const p = a[i], q = b[i]; a[i] = p * c + q * s; b[i] = q * c - p * s; } };   // a turns toward b
@@ -32,7 +32,7 @@ export class Flight {
   // The rings of a flight to a goal: along the way there, each a little off the line. Only the first of them counts, and it waits until it is flown through.
   lay(n) {
     const g = this.goal, d = Math.hypot(g.x, g.y, g.z), way = d - NEAR; this.wide = GATE; let side = this.rnd() < 0.5 ? 1 : -1;
-    const at = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1) * way / d, off = i ? 25 + this.rnd() * 35 : 12; side = -side; return { x: g.x * k + side * off, y: g.y * k + (this.rnd() - 0.5) * off * 1.2, z: g.z * k, t: 0 }; });
+    const at = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1) * way / d, off = i ? 45 + this.rnd() * 45 : 20; side = -side; return { x: g.x * k + side * off, y: g.y * k + (this.rnd() - 0.5) * off * 1.2, z: g.z * k, t: 0 }; });
     at.forEach((p, i) => { const a = at[i - 1] || { x: 0, y: 0, z: 0 }, b = at[i + 1] || g, x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z); Object.assign(p, { nx: x / l, ny: y / l, nz: z / l }); });
     this.gates = at; this.ring = at[0]; this.all = n;
   }
@@ -100,9 +100,9 @@ export class Flight {
     }
     const g = this.ring; if (!g) { if (!to && (this.ringIn -= dt) <= 0) this.newRing(); return; }
     const side = () => g.x * g.nx + g.y * g.ny + g.z * g.nz, was = side(); g.t += dt; g.x -= mx * dt; g.y -= my * dt; g.z -= mz * dt; const l = Math.hypot(g.x, g.y, g.z);
-    if (was > 0 !== side() > 0 && l < this.wide) { if (to) this.wide = GATE; this.gates.shift(); this.ring = this.gates[0] || null; this.ringIn = 2.5; const back = this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
+    if (was > 0 !== side() > 0 && l < this.wide) { if (to) this.wide = GATE; this.gates.shift(); this.ring = this.gates[0] || null; this.ringIn = 2.5; const back = !to && this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
     // A missed ring grows, and so does one that takes long, so that nobody is stuck at it.
-    else if (to) { if (g.t > 15) this.wide = Math.min(95, this.wide + dt * 4); const ahead = dot(g, f) > 0; if (g.ahead && !ahead && l < 200) { this.wide = Math.max(this.wide, Math.min(70, this.wide + 11)); this.event('missed'); } g.ahead = ahead; }
+    else if (to) { if (g.t > 25) this.wide = Math.min(60, this.wide + dt * 2); const ahead = dot(g, f) > 0; if (g.ahead && !ahead && l < 200) { this.wide = Math.max(this.wide, Math.min(45, this.wide + 5)); this.event('missed'); } g.ahead = ahead; }
     else if (l > 420) { this.ring = null; this.ringIn = 1.5; }
   }
   // The way still to go, and the part of it that is done.

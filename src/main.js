@@ -354,7 +354,7 @@ function takeOff(l, trip) {
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
   const n = +store.get('Cabins') || 0, s = $('say'), coarse = matchMedia('(pointer:coarse)').matches; store.set('Cabins', n + 1);
-  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip && `Fly through every white ring to reach ${trip.t.to[0].toLowerCase() === 't' ? 't' + trip.t.to.slice(1) : trip.t.to}. Each one also repairs the ship.`,
+  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip && `Fly through every white ring to reach ${trip.t.to[0].toLowerCase() === 't' ? 't' + trip.t.to.slice(1) : trip.t.to}.`,
     n < 3 && 'The planet is always below you. If it is overhead, you are upside down.', n < 3 && !trip && 'Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'].filter(Boolean);
   const hint = () => { if (flying !== q || q.e.over) return; const text = hints.shift(); if (!text) { s.className = ''; return; } s.textContent = text; s.className = 'show'; q.quiet = performance.now() + 5200; clearTimeout(sayEnd); sayEnd = setTimeout(hint, trip ? 4200 : 5000); }; if (hints.length) q.quiet = Infinity; setTimeout(hint, 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
@@ -458,7 +458,7 @@ function leg(c, at, head, there) {
 }
 // After every crash the stones are fewer and calmer and the way is shorter, and after the second one the flight can be skipped.
 function voyage(t, then, tries = 0) {
-  const k = 0.72 ** tries, f = t.fly; takeOff(null, { t, set: { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.85 ** tries, rings: Math.max(3, f.rings - tries) }, won: then, lost: () => tale({
+  const k = 0.86 ** tries, f = t.fly; takeOff(null, { t, set: { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.94 ** tries, rings: Math.max(4, f.rings - tries) }, won: then, lost: () => tale({
     head: 'The ship went dark', name: t.name, place: t.from, pages: [['Tobi', 'The stones won this time. I patched the ship, and I know a calmer way. Once more?']], last: 'Try again', then: () => voyage(t, then, tries + 1), skip: tries ? 'Skip this flight' : 'Main menu', onskip: tries ? then : () => show('menu') }) });
 }
 function fly(c, at) { wake(); begin([], { story: c, at, ease: 1 + Math.min(1.2, fails * 0.3) }); }
