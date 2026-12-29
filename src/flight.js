@@ -1,13 +1,13 @@
 // The asteroid flight: rules only, no drawing. The ship stays at the origin and the rocks move past it.
 // The ship has three directions of its own: r to the right, u up, f ahead. It can turn and loop without end.
 export const FLIGHTS = {
-  easy: { n: 170, speed: 54, aim: 2.7, drift: 3 },
-  normal: { n: 230, speed: 66, aim: 1.7, drift: 6 },
-  hard: { n: 280, speed: 80, aim: 1.05, drift: 10 },
+  easy: { n: 210, speed: 64, aim: 1.8, drift: 5 },
+  normal: { n: 270, speed: 78, aim: 1.15, drift: 8 },
+  hard: { n: 330, speed: 94, aim: 0.75, drift: 12 },
 };
-export const MOST = 340, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45, NEAR = 260;
+export const MOST = 440, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45, NEAR = 260;
 export const GATE = 17;
-const TURN = 0.95, NOSE = 0.85, SAFE = 2, SECTOR = 20, WARN = 2.1;
+const TURN = 0.95, NOSE = 0.85, SAFE = 1.5, SECTOR = 20, WARN = 2.1;
 const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k)), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const spin = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); for (const i of ['x', 'y', 'z']) { const p = a[i], q = b[i]; a[i] = p * c + q * s; b[i] = q * c - p * s; } };   // a turns toward b
 // How far the surface of a rock is from its middle, in a direction of the rock's own. The drawing uses the same numbers, so what looks like a hit is one.
@@ -29,12 +29,22 @@ export class Flight {
     this.stick = { x: 0, y: 0, boost: false };      // x: right, y: nose up, both from -1 to 1
     this.speed = this.set.speed; this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
   }
+  // sway: how far a ring moves from side to side. guards: rocks that cross in front of each ring.
   // The rings of a flight to a goal: along the way there, each a little off the line. Only the first of them counts, and it waits until it is flown through.
   lay(n) {
     const g = this.goal, d = Math.hypot(g.x, g.y, g.z), way = d - NEAR; this.wide = GATE; let side = this.rnd() < 0.5 ? 1 : -1;
     const at = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1) * way / d, off = i ? 45 + this.rnd() * 45 : 20; side = -side; return { x: g.x * k + side * off, y: g.y * k + (this.rnd() - 0.5) * off * 1.2, z: g.z * k, t: 0 }; });
     at.forEach((p, i) => { const a = at[i - 1] || { x: 0, y: 0, z: 0 }, b = at[i + 1] || g, x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z); Object.assign(p, { nx: x / l, ny: y / l, nz: z / l }); });
+    for (const p of at) { const a = this.rnd() * 6.283; p.sx = Math.cos(a); p.sy = Math.sin(a) * 0.6; p.sz = -(p.sx * p.nx + p.sy * p.ny) / p.nz; p.w = 0.7 + this.rnd() * 0.5; p.at = this.rnd() * 6.283; }
     this.gates = at; this.ring = at[0]; this.all = n;
+  }
+  // Rocks from far behind are put around a ring that comes into sight, and drift across the way into it.
+  guard(q) {
+    q.guarded = true; const back = this.rocks.filter(k => dot(k, this.f) < -40 && !k.guard).sort((a, b) => dot(a, this.f) - dot(b, this.f)).slice(0, this.set.guards || 0);
+    for (const k of back) {
+      const a = this.rnd() * 6.283, d = 22 + this.rnd() * 38, near = 10 + this.rnd() * 60, x = Math.cos(a), y = Math.sin(a), v = 5 + this.rnd() * 8; this.stone(k, 4 + this.rnd() * 6); k.front = true;
+      k.x = q.x - q.nx * near + x * d; k.y = q.y - q.ny * near + y * d; k.z = q.z - q.nz * near; k.vx = -x * v; k.vy = -y * v; k.vz = 0;
+    }
   }
   steer(f, r, u, dt) {
     spin(f, r, this.turn * dt); spin(f, u, this.nose * dt);
@@ -80,6 +90,7 @@ export class Flight {
     if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.55, s.aim * 0.92 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
     this.bounce();
     const to = this.goal; if (to) { to.x -= mx * dt; to.y -= my * dt; to.z -= mz * dt; for (const q of this.gates) if (q !== this.ring) { q.x -= mx * dt; q.y -= my * dt; q.z -= mz * dt; }
+      for (const q of this.gates) { const v = Math.cos(this.t * q.w + q.at) * q.w * (s.sway || 0) * dt; q.x += q.sx * v; q.y += q.sy * v; q.z += q.sz * v; if (!q.guarded && Math.hypot(q.x, q.y, q.z) < FAR - 15) this.guard(q); }
       if (!this.gates.length && Math.hypot(to.x, to.y, to.z) < NEAR) { this.over = this.arrived = true; this.warned.length = 0; this.event('arrived'); return; } }
 
     this.warned.length = 0;
