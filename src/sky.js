@@ -1,8 +1,8 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene } from './scenes.js';
-const SCENES = { tunnel: TunnelScene, launch: LaunchScene };
+import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js';
+const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene };
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
@@ -32,7 +32,7 @@ export class Sky {
         vec3 c=mix(low,high,smoothstep(.42,.58,land));c=mix(c,vec3(.42,.55,.5),smoothstep(.55,.82,cloud)*.6);
         c=mix(c,rim*1.15,exp(-e*14.)*.75);gl_FragColor=vec4(pow(c,vec3(.8)),1.);}`, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     const planet = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 24), this.ground); planet.renderOrder = -3; S.add(planet); this.planet = planet; this.places = {};
-    const sunAt = new THREE.Vector3(-0.55, 0.42, -0.72), sun = new THREE.DirectionalLight('#ffe6c4', 3.4); sun.position.copy(sunAt); S.add(sun, new THREE.HemisphereLight('#6d8fc4', '#2a1c18', 0.75));
+    const sunAt = new THREE.Vector3(-0.55, 0.42, -0.72), sun = new THREE.DirectionalLight('#ffe6c4', 3.4); sun.position.copy(sunAt); this.day = [sun, new THREE.HemisphereLight('#6d8fc4', '#2a1c18', 0.75)]; S.add(...this.day);
     const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.glow, color: '#ffe9c0', blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); disc.position.copy(sunAt).multiplyScalar(560); disc.scale.setScalar(190); S.add(disc); this.others = [disc];
     const far = [], bright = [], v = new THREE.Vector3(); for (let i = 0; i < 2200; i++) { v.randomDirection().multiplyScalar(570); const q = Math.random() ** 3; far.push(v.x, v.y, v.z); bright.push(0.25 + q, 0.28 + q, 0.34 + q); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(far, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(bright, 3));
@@ -98,11 +98,11 @@ export class Sky {
     const nose = add(new THREE.ConeGeometry(0.75, 3.6, 8), this.hull, 0, base * 1.83 + 0.3, -11); nose.rotation.x = -Math.PI / 2 + 0.12; nose.scale.z = 0.5;
     // The controls, built into the console: a place on the screen, at a depth, in the units of the cabin.
     const put = (g, m, x, yy, zz) => { const o = new THREE.Mesh(g, m); o.position.set(x, yy, zz); this.tools.add(o); return o; }, T = Math.tan(7 * Math.PI / 180), at = (b, d) => { const k = 2 * T * d / h; return { x: (b.left + b.width / 2 - w / 2) * k, y: (h / 2 - b.top - b.height / 2) * k, w: b.width * k, h: b.height * k }; };
-    for (const name of ['horizon', 'radar']) {
+    this.gauges = []; for (const name of ['horizon', 'radar']) {
       const b = boxes[name]; if (!b.width) continue; const p = at(b, 20.7), r = p.w / 2, t = this.dials[name] ||= Object.assign(new THREE.CanvasTexture(boxes.canvas(name)), { colorSpace: THREE.SRGBColorSpace });
-      put(new THREE.CylinderGeometry(r * 1.13, r * 1.2, 0.14, 40).rotateX(Math.PI / 2), this.trim, p.x, p.y, -20.8); put(new THREE.TorusGeometry(r * 1.04, r * 0.085, 12, 48), this.steel, p.x, p.y, -20.71); put(new THREE.CircleGeometry(r, 48), this.glassy(t), p.x, p.y, -20.7);
+      this.gauges.push(put(new THREE.CylinderGeometry(r * 1.13, r * 1.2, 0.14, 40).rotateX(Math.PI / 2), this.trim, p.x, p.y, -20.8), put(new THREE.TorusGeometry(r * 1.04, r * 0.085, 12, 48), this.steel, p.x, p.y, -20.71), put(new THREE.CircleGeometry(r, 48), this.glassy(t), p.x, p.y, -20.7));
     }
-    if (boxes.speed.width) { const p = at(boxes.speed, 20.8); put(new RoundedBoxGeometry(p.w * 1.35, p.h * 1.3, 0.12, 3, 0.04), this.rubber, p.x, p.y, -20.86); }
+    if (boxes.speed.width) { const p = at(boxes.speed, 20.8); this.gauges.push(put(new RoundedBoxGeometry(p.w * 1.35, p.h * 1.3, 0.12, 3, 0.04), this.rubber, p.x, p.y, -20.86)); }
     { const p = at(boxes.boost, 20.6), m = Math.min(p.w, p.h) * 0.14; put(new RoundedBoxGeometry(p.w + m, p.h + m, 0.2, 3, 0.06), this.rubber, p.x, p.y, -20.86); this.push = put(new RoundedBoxGeometry(p.w * 0.95, p.h * 0.88, 0.3, 4, 0.08), this.gold, p.x, p.y, -20.75); this.push.rotation.x = -0.16; }
     { // the stick leans out of the console toward the pilot; its ball is where the finger is
       const p = at(boxes.stick, 20), H = p.w * 0.5, g = this.lever = new THREE.Group(), N = this.out = new THREE.Vector3(0, Math.sin(0.65), Math.cos(0.65)), foot = new THREE.Vector3(p.x, p.y, -20).addScaledVector(N, -H), face = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), N);
@@ -125,7 +125,7 @@ export class Sky {
   draw(dt, e) {
     this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over && !e.arrived ? 0.15 : 1;
     this.shake = Math.max(0, this.shake - dt * 1.7); const sh = Math.min(1, this.shake) ** 2 * 0.05, j = () => (Math.random() - 0.5) * sh;
-    this.kick += ((e.mate || e.scene === 'launch' ? 0 : e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
+    this.kick += ((e.mate || (e.scene && e.scene !== 'tunnel') ? 0 : e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
     c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); { const l = this.own(e)?.look?.(e); if (l) { c.rotateY(-l[0]); c.rotateX(l[1]); } } c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
 
     const n = [0, 0, 0, 0];
@@ -139,7 +139,7 @@ export class Sky {
     const v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
     this.dust.forEach((p, i) => { p.set(wrap(p.x - f.x * v * dt), wrap(p.y - f.y * v * dt), wrap(p.z - f.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + f.x * len, p.y + f.y * len, p.z + f.z * len); }); A.needsUpdate = true;
 
-    const own = this.own(e); this.planet.visible = !own; for (const p of Object.values(this.places)) p.show(p === own); own?.draw(dt, e, T, v);
+    const own = this.own(e); this.planet.visible = !own; for (const p of Object.values(this.places)) p.show(p === own); own?.draw(dt, e, T, v); for (const l of this.day) l.visible = !own?.bare; for (const o of this.gauges) o.visible = !own?.bare; this.bare = !!own?.bare;
     this.mate.visible = !!e.mate; if (e.mate) { const m = e.mate; this.mate.position.set(m.x, m.y, m.z - BEHIND); this.mate.rotation.z = m.a; this.hatch.position.set(e.set.door, 0, 1.5); this.frame.scale.setScalar(0.92 + Math.sin(T * 5) * 0.05); }
     this.sea.draw(dt, e, T, v); if (e.sea && !e.over) {
       this.shake = Math.max(this.shake, 0.55 * (1 - e.gap / 130)); if (e.low && (this.drip -= dt) < 0) { this.drip = 0.07; const x = (Math.random() - 0.5) * 9; this.burst({ x: f.x * 16 + e.r.x * x, y: e.surf() - e.alt + 0.5, z: f.z * 16 + e.r.z * x }, '#dff6f6', 3, 4); }
@@ -153,7 +153,7 @@ export class Sky {
     // The cabin leans a little against the turn, which gives it weight.
     this.shell.rotation.z = -e.roll * 0.02 + j(); this.shell.position.set(-e.turn * 0.05 + j() * 4, -e.nose * 0.05 + j() * 4, 0);
     this.alarm.intensity = e.arrived ? 0 : e.over ? 3 : e.warned.length ? 14 * (0.55 + 0.45 * Math.sin(T * 14)) : 0;
-    const r = this.r; r.render(this.scene, c); r.autoClear = false; r.clearDepth(); r.render(this.cabin, this.eye); r.clearDepth(); r.render(this.desk, this.near); r.autoClear = true;
+    const r = this.r; r.render(this.scene, c); r.autoClear = false; if (!this.bare) { r.clearDepth(); r.render(this.cabin, this.eye); } r.clearDepth(); r.render(this.desk, this.near); r.autoClear = true;
   }
 
   // ---- the glass: marks over the world ----
