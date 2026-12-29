@@ -95,7 +95,7 @@ export class Cockpit {
     const far = [], bright = []; for (let i = 0; i < 1300; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(560), q = Math.random() ** 3; if (v.z > 0) v.z *= -1; far.push(v.x, v.y, v.z); bright.push(0.25 + q, 0.28 + q, 0.34 + q); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(far, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(bright, 3));
     this.scene.add(new THREE.Points(fg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, toneMapped: false, depthWrite: false })));
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    const dome = this.dome = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
       vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 d;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
         float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -427,8 +427,10 @@ export class Cockpit {
     this.alarm.intensity = this.danger ? (0.5 + 0.5 * Math.sin(T * 11)) * 16 * this.danger : this.off ? 6 : 0;
     this.shake = Math.max(0, this.shake - dt * 1.6); const sh = Math.min(1, this.shake) ** 2 * 0.09 + (this.fx.shake ? 0.018 : 0);
     this.cam.position.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0); this.cam.rotation.z = (Math.random() - 0.5) * sh * 0.25; this.cam.updateMatrixWorld();
-    this.r.render(this.scene, this.cam);
-    // a slow phone gets fewer pixels
+    this.r.render(this.scene, this.cam); this.pace(dt);
+  }
+  // a slow phone gets fewer pixels
+  pace(dt) {
     if (dt < 0.2) { this.avg = (this.avg || dt) * 0.97 + dt * 0.03; this.cnt = (this.cnt || 0) + 1; if (this.cnt > 90 && this.avg > 0.026 && this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.35); this.cnt = 0; this.resize(); } }
   }
 }

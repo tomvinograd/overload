@@ -1,6 +1,8 @@
 import { CHAPTERS, CHOICE, ENDS, fill } from './story.js';
 import { Engine, Practice, Story, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
+import { Flight, HULL } from './flight.js';
+import { Sky, horizon, radar } from './sky.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
 
@@ -15,7 +17,7 @@ const SEATS = 8, REST = 15;     // REST: seconds in a break, less when everyone 
 // Another relay can be given in the address, for a private server or for tests.
 const relays = params.get('relay') ? [params.get('relay')] : RELAYS;
 
-let engine = null, room = null, round = null, last = 0, cards = new Map(), nextBeat = 0, nextTick = 0;
+let flying = null, sky = null, engine = null, room = null, round = null, last = 0, cards = new Map(), nextBeat = 0, nextTick = 0;
 
 await Promise.all([document.fonts.load('700 40px Karantina', 'A1'), document.fonts.load('500 16px Rubik', 'A1'), document.fonts.load('800 16px Rubik', 'A1')]).catch(() => {});
 let view;
@@ -32,8 +34,8 @@ try {
   });
 } catch (e) { document.querySelector('#menu .lead').textContent = 'This browser cannot show 3D (WebGL), so the game cannot run here.'; throw e; }
 
-const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') { view.place(); openHall(); checkVersion(); } };
-function sill() { const y = (1 - view.limit) / 2 * innerHeight; body.style.setProperty('--sill', y + 'px'); room4rocks(); }
+const show = s => { if (s !== 'flight' && s !== 'landed') endFlight(); body.dataset.screen = s; sill(); if (s === 'menu') { view.place(); openHall(); checkVersion(); } };
+function sill() { if (flying) return flightSize(); const y = (1 - view.limit) / 2 * innerHeight; body.style.setProperty('--sill', y + 'px'); room4rocks(); }
 function room4rocks() {
   const h = innerHeight, b = body.dataset.screen === 'play' ? Math.max(62, $('cards').getBoundingClientRect().bottom, $('tip').getBoundingClientRect().bottom) : 0, names = $('rivals').classList.contains('many') ? $('rivals').offsetHeight : 0, bottom = (1 - view.limit) / 2 * h - names;
   body.style.setProperty('--cards', b + 'px'); body.style.setProperty('--mid', (b + bottom) / 2 + 'px'); view.top = Math.min(0.88, 1 - b / h * 2);
@@ -285,7 +287,7 @@ function step(now) {
   }
   return dt;
 }
-function frame(now) { requestAnimationFrame(frame); const dt = step(now); if (round) paintCards(); if (engine?.mode === 'one' && !engine.only) for (const c in view.rings) view.ring(c, now % 900 < 550 ? GOLD : undefined); view.draw(Math.min(dt, 0.1), engine?.ctl); }
+function frame(now) { requestAnimationFrame(frame); const dt = step(now); if (flying) return flightFrame(Math.min(dt, 0.1), now); if (round) paintCards(); if (engine?.mode === 'one' && !engine.only) for (const c in view.rings) view.ring(c, now % 900 < 550 ? GOLD : undefined); view.draw(Math.min(dt, 0.1), engine?.ctl); }
 // Hidden tabs get no frames; keep the clock honest anyway.
 setInterval(() => { if (document.hidden && round) step(performance.now()); }, 500);
 
@@ -337,6 +339,62 @@ function report() {
   $('p-done').textContent = e.done; $('p-missed').textContent = e.missed; $('p-row').textContent = e.bestRow;
   if (e.over) sfx.win(); show('report');
 }
+
+// ---- the asteroid flight ----
+// Free flight through moving rocks. The rules are in flight.js, the picture in sky.js; here are the buttons, the numbers and the sounds.
+let flown = 'normal';
+const FLYKEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'boost', ShiftLeft: 'brake', ShiftRight: 'brake' }, fingers = new Map(), typed = new Set();
+const points = n => Math.floor(n).toLocaleString('en-US');
+const askFlight = () => ask('Asteroid flight', 'Fly by hand and do not hit the rocks.', 'flight', [
+  ['easy', bars(1), 'Easy', 'Slow, with room to turn', takeOff], ['normal', bars(2), 'Normal', 'More rocks, and they move', takeOff], ['hard', bars(3), 'Hard', 'Fast, and rocks everywhere', takeOff]]);
+function takeOff(l) {
+  closeHall(); wake(); endFlight(); flown = l; sky ||= new Sky(view); sky.shake = sky.kick = 0; sky.bits.forEach(b => b.l = 0); body.classList.remove('dead'); $('cracks').replaceChildren(); $('note').className = '';
+  const q = flying = { e: null, best: +store.get('Fly' + l) || 0, beep: 0, back: 0 }; q.e = new Flight(l, flightEvent);
+  paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
+  // The first flights explain themselves; after that the window stays free.
+  const n = +store.get('Flights') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Flights', n + 1);
+  if (n < 3) hint(matchMedia('(pointer:coarse)').matches ? 'Hold the arrows to steer. Red corners: that rock will hit you.' : 'Steer with the arrow keys or W A S D. Space is boost, Shift is brake.', () => hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'));
+  try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
+}
+function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); flying = null; letGo(); engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
+function flightSize() { const y = $('dash').offsetHeight ? $('dash').getBoundingClientRect().top : flying.low || innerHeight * 0.65, g = $('glass'), k = Math.min(devicePixelRatio || 1, 2); flying.low = y; body.style.setProperty('--sill', y + 'px'); body.style.setProperty('--cards', '56px'); body.style.setProperty('--mid', y * 0.37 + 'px'); g.width = innerWidth * k; g.height = innerHeight * k; g.getContext('2d').setTransform(k, 0, 0, k, 0, 0); for (const n of ['horizon', 'radar']) $(n).width = $(n).height = 256; sky.resize(innerWidth, innerHeight, y); }
+function paintHull() { const n = flying.e.lives; $('hull').replaceChildren(...Array.from({ length: HULL }, (_, i) => el('i', i < n ? '' : 'gone'))); $('hull').setAttribute('aria-label', n + ' lives left'); }
+function flightEvent(type, x) {
+  const { e } = flying;
+  if (type === 'hit') { paintHull(); $('hull').children[e.lives].classList.add('now'); sky.shake = 1.6; sky.burst({ x: x.x * 1.3, y: x.y * 1.3, z: x.z * 1.3 }, '#ffb060', 70, 22); sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4); if (e.lives) note(e.lives === 1 ? 'Last life' : e.lives + ' lives left', 'bad'); }
+  if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(BONUS, 0.25); note(x ? 'A life back' : '+500', 'good'); }
+  if (type === 'close') { sfx.whoosh(); buzz(12); note('Close! +100', 'good'); }
+  if (type === 'sector') { sfx.round(); note('Sector ' + x, 'good'); }
+  if (type === 'dead') crashed();
+}
+function crashed() {
+  const q = flying, { e } = q, score = Math.floor(e.score), record = score > q.best; if (record) store.set('Fly' + flown, score);
+  letGo(); sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); crack(0.85); sky.shake = 2.2; engineHum(0); q.lock?.release().catch(() => {}); const name = { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[flown];
+  setTimeout(() => {
+    if (flying !== q) return; $('landtitle').textContent = record ? 'New record' : 'Ship lost'; $('landwhy').textContent = `You reached sector ${e.sector} on ${name}.` + (record ? '' : ` Your best is ${points(q.best)}.`);
+    $('f-score').textContent = points(score); $('f-rings').textContent = e.rings; $('f-close').textContent = e.close; (record ? sfx.win : sfx.lose)(); show('landed');
+  }, 1700);
+}
+function flightFrame(dt, now) {
+  const { e } = flying, was = e.warned.length; if (document.hidden) dt = 0;
+  if (!e.over) e.tick(dt); sky.draw(dt, e); view.pace(dt);
+  if (body.dataset.screen !== 'flight') return;
+  sky.glass($('glass').getContext('2d'), e, 56); horizon($('horizon').getContext('2d'), 256, e); radar($('radar').getContext('2d'), 256, e);
+  const p = points(e.score), v = String(Math.round(e.speed * 10)), b = !flying.best ? '' : e.score > flying.best ? 'New record' : 'Best ' + points(flying.best); if ($('points').textContent !== p) $('points').textContent = p; if ($('speed').firstChild.textContent !== v) $('speed').firstChild.textContent = v; if ($('topline').textContent !== b) $('topline').textContent = b;
+  if (e.over) return; engineHum(0.35 + e.speed / 160);
+  if (e.warned.length && (!was || now > flying.beep) && !e.safe) { const s = Math.min(...e.warned.map(q => q.warn)); if (now > flying.beep) { sfx.tick(s < 1.2); flying.beep = now + (s < 1.2 ? 120 : 260); } }
+}
+// Any finger may hold any button, and a thumb can slide from one to the next without lifting.
+function press() { if (!flying) return; const on = new Set([...fingers.values(), ...typed]); for (const b of $('dash').querySelectorAll('[data-fly]')) { const k = b.dataset.fly, v = on.has(k); if (v && !flying.e.keys[k]) { buzz(8); if (k === 'boost' && !flying.e.over) sfx.whoosh(); } flying.e.keys[k] = v; b.classList.toggle('on', v); } }
+function letGo() { fingers.clear(); typed.clear(); for (const b of $('dash').querySelectorAll('.on')) b.classList.remove('on'); if (flying) for (const k in flying.e.keys) flying.e.keys[k] = false; }
+const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-fly]')?.dataset.fly;
+$('dash').addEventListener('pointerdown', e => { const k = under(e); if (!k || !flying || flying.e.over) return; e.preventDefault(); $('dash').setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, k); press(); });
+$('dash').addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId)) { fingers.set(e.pointerId, k); press(); } });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('dash').addEventListener(n, e => { if (fingers.delete(e.pointerId)) press(); });
+$('dash').addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => { if (!flying || body.dataset.screen !== 'flight' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') return show('menu'); const k = FLYKEYS[e.code]; if (!k) return; e.preventDefault(); if (e.repeat || flying.e.over) return; typed.add(k); press(); });
+addEventListener('keyup', e => { const k = FLYKEYS[e.code]; if (flying && k && typed.delete(k)) { e.preventDefault(); press(); } });
+addEventListener('blur', () => { if (flying) letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && flying) letGo(); });
 
 // ---- the campaign ----
 const clearBoard = () => { $('cards').replaceChildren(); cards.clear(); for (const c in view.rings) view.ring(c); };
@@ -490,6 +548,7 @@ $('create').onclick = () => { full(); enter(newCode(), true); };
 $('find').onclick = () => { full(); search(); };
 $('stopsearch').onclick = stopSearch;
 $('joinform').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 5) { $('code').value = ''; $('code').placeholder = '5 digits'; $('code').focus(); return; } full(); enter(c, false); };
+$('flight').onclick = askFlight; $('flyagain').onclick = () => takeOff(flown); $('landhome').onclick = $('land').onclick = () => show('menu');
 $('campaign').onclick = () => { full(); campaign(); }; $('practice').onclick = askPractice; $('computer').onclick = askLevel; $('more').onclick = askPractice;
 $('chooseback').onclick = $('reporthome').onclick = () => show('menu'); $('stop').onclick = () => { if (round?.story) { stopRound(); clearBoard(); show('menu'); return; } if (round?.practice && !engine.over) report(); };
 $('share').onclick = async () => {
@@ -542,5 +601,5 @@ if (web && 'serviceWorker' in navigator) {
   setInterval(move, 3000);
 }
 
-window.overload = { get engine() { return engine; }, get round() { return round; }, get room() { return room; }, get hall() { return hall; }, view };
+window.overload = { get flying() { return flying; }, get sky() { return sky; }, get engine() { return engine; }, get round() { return round; }, get room() { return room; }, get hall() { return hall; }, view };
 show('menu'); last = performance.now(); requestAnimationFrame(frame);
