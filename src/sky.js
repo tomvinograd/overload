@@ -1,8 +1,8 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Sea, Wet } from './sea.js'; import { TunnelScene } from './scenes.js';
-const SCENES = { tunnel: TunnelScene };
+import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene } from './scenes.js';
+const SCENES = { tunnel: TunnelScene, launch: LaunchScene };
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
@@ -125,7 +125,7 @@ export class Sky {
   draw(dt, e) {
     this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over && !e.arrived ? 0.15 : 1;
     this.shake = Math.max(0, this.shake - dt * 1.7); const sh = Math.min(1, this.shake) ** 2 * 0.05, j = () => (Math.random() - 0.5) * sh;
-    this.kick += ((e.mate ? 0 : e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
+    this.kick += ((e.mate || e.scene === 'launch' ? 0 : e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
     c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); { const l = this.own(e)?.look?.(e); if (l) { c.rotateY(-l[0]); c.rotateX(l[1]); } } c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
 
     const n = [0, 0, 0, 0];

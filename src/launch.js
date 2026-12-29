@@ -1,7 +1,7 @@
 // Launch day: straight up through a snowstorm, on a narrow way, with empty engines to drop at the right moment. Rules only.
 // It has the same outside as a Flight. x, y: how far the rocket is from the middle of the way, seen by a pilot who looks up along it. s: how high it is.
 import { HULL } from './flight.js';
-export const PARTS = ['side engines', 'big tank', 'nose cover'], COUNT = 3.6;
+export const STAGES = ['side engines', 'big tank', 'nose cover'], COUNT = 3.6;
 const PUSH = 46, DRAG = 1.5, LATE = 1.8, ALONE = 1.7;
 const soft = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 export class Launch {
@@ -35,7 +35,7 @@ export class Launch {
     if (this.out > ALONE) { this.out = 0; this.lose('Off the way'); if (this.over) return; }
     // The engines: each burns until its place on the way. Then it has to go, soon, but not before.
     const at = s.drops[this.stage], from = s.drops[this.stage - 1] || 0; if (at === undefined) return; this.tank = Math.max(0, 1 - (d - from) / (at - from));
-    if (this.tank) { if (press && this.tank < 0.9) { const a = this.rnd() * 6.283; this.vx += Math.cos(a) * 22; this.vy += Math.sin(a) * 22; this.event('early'); } return; }
+    if (this.tank) { if (press && this.tank < 0.9) { const a = this.rnd() * 6.283; this.vx += Math.cos(a) * 30; this.vy += Math.sin(a) * 30; this.event('early'); } return; }
     if (!this.call) { this.event('empty', this.stage); this.was = true; } this.call += dt; if (press) this.drop(); else if (this.call > LATE) { this.lose('Dropped too late'); this.drop(); }
   }
   get late() { return this.call ? Math.max(0, 1 - this.call / LATE) : 1; }

@@ -58,3 +58,54 @@ export class TunnelScene {
     g.restore(); g.fillStyle = '#ffc21a'; g.beginPath(); g.arc(c + e.x * k, c - e.y * k, s * 0.045, 0, 7); g.fill();
   }
 }
+
+const FLAKES = 520, WIDE = 90, DEEP = 170, HOOPS = 22, EVERY = 48;
+// Launch day: the storm, the sky that turns from white to blue to black, the Earth that falls away, and the parts of the rocket that are dropped.
+export class LaunchScene {
+  constructor(scene, sky) {
+    this.sky = sky; const G = this.all = new THREE.Group(); G.visible = false; scene.add(G); const add = (g, m, order = 0, to = G) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; to.add(o); return o; }, U = this.u = { t: { value: 0 }, d: { value: 0 }, storm: { value: 1 }, up: { value: new THREE.Vector3(0, 1, 0) }, run: { value: 0 } };
+    // el: how high over the horizon. Under it lies the white Earth, with a thin bright edge of air that bends more and more.
+    add(new THREE.SphereGeometry(545, 48, 32), new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `${NOISE}varying vec3 p;uniform float t,d,storm,run;uniform vec3 up;void main(){vec3 v=normalize(p),R=normalize(cross(vec3(1,0,0),up));float el=dot(v,up)+.015+.20*d*d+.10*d*v.x*v.x*1.6,h=smoothstep(.45,.92,d);
+      vec3 zen=mix(vec3(.17,.42,.78),vec3(.01,.02,.07),h),low=mix(vec3(.80,.90,.96),vec3(.25,.55,.95),h),sky=mix(low,zen,pow(smoothstep(0.,mix(.75,.22,h),el),.6));float a=1.-h*smoothstep(.03,.30,el);sky+=vec3(1.,.86,.6)*pow(max(dot(v,normalize(vec3(.35,.30,-.88))),0.),mix(18.,90.,h))*.55;
+      if(el<0.){vec2 q=vec2(v.x,dot(v,R))/max(.02,-el+.03);float c=n(q*2.2+run*.02)*.55+n(q*6.+run*.05)*.3+n(q*17.+run*.1)*.15;vec3 snow=mix(vec3(.45,.58,.70),vec3(.95,.97,1.),smoothstep(.32,.62,c));snow=mix(snow,vec3(.16,.32,.50),smoothstep(.70,.80,n(q*1.1+3.+run*.01))*.6);sky=mix(snow,low,exp(el*26.));a=1.;}
+      float s=length(v.xy)+.0001;vec2 g=vec2(atan(v.y,v.x)*3.,.9/(s+.14));float f=n(g*vec2(1.6,.5)+vec2(0.,run*.012))*.55+n(v.xy*6.+vec2(t*.3,run*.01))*.45;vec3 w=mix(vec3(.36,.42,.49),vec3(.80,.84,.88),f*.75+.25*smoothstep(.9,0.,s));gl_FragColor=vec4(mix(sky,w,storm),max(a,storm));}` }), -2.5);
+    // Snow, as short lines that fly past.
+    this.flakes = Array.from({ length: FLAKES }, () => new THREE.Vector3((Math.random() - 0.5) * WIDE, (Math.random() - 0.5) * WIDE, -Math.random() * DEEP)); const fg = this.fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FLAKES * 6), 3)); this.snow = new THREE.LineSegments(fg, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, toneMapped: false })); this.snow.frustumCulled = false; this.snow.renderOrder = 5; G.add(this.snow);
+    this.hoops = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.028, 8, 72), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, toneMapped: false, depthWrite: false }), HOOPS); this.hoops.frustumCulled = false; this.hoops.renderOrder = 4; G.add(this.hoops);
+    const M = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, ...more }), white = M('#eef1f4', { emissive: '#8fa0b4', emissiveIntensity: 0.4 }), orange = M('#d9692a', { emissive: '#a34412', emissiveIntensity: 0.3 }), red = M('#d2321e'), grey = M('#7d848c');
+    const rocket = (r, l, m, to) => { const o = new THREE.Group(), b = (g, m, z) => { const q = add(g.rotateX(-Math.PI / 2), m, 0, o); q.position.z = z; return q; }; b(new THREE.CylinderGeometry(r, r, l, 24), m, 0); b(new THREE.ConeGeometry(r, r * 2.6, 24), m, -l / 2 - r * 1.3); b(new THREE.CylinderGeometry(r * 1.02, r * 1.02, l * 0.09, 24), m === white ? red : white, -l * 0.3); b(new THREE.CylinderGeometry(r * 1.02, r * 1.02, l * 0.03, 24), grey, l * 0.1); to.add(o); return o; };
+    this.parts = [new THREE.Group(), new THREE.Group(), new THREE.Group()]; for (const p of this.parts) G.add(p); this.pieces = [[rocket(1.15, 9, white, this.parts[0]), -1], [rocket(1.15, 9, white, this.parts[0]), 1], [rocket(2.5, 10, orange, this.parts[1]), 0]];
+    for (const s of [-1, 1]) { const o = new THREE.Group(), shell = add(new THREE.CylinderGeometry(0.84, 1, 1, 24, 1, true, s > 0 ? 0.05 : -1.4, 1.35).rotateX(-Math.PI / 2), M('#dfe4e9', { side: THREE.DoubleSide, emissive: '#93a2b4', emissiveIntensity: 0.45 }), 0, o); shell.position.z = -0.5; this.parts[2].add(o); this.pieces.push([o, s]); }
+    // The tower that stands next to the rocket.
+    const T = this.tower = new THREE.Group(), beam = (w, h, l, x, y, z) => { const o = add(new THREE.BoxGeometry(w, h, l), M('#a43a28', { roughness: 0.9 }), 0, T); o.position.set(x, y, z); return o; }; for (const x of [-1.6, 1.6]) for (const y of [-1.6, 1.6]) beam(0.35, 0.35, 90, x, y, -30); for (let i = 0; i < 13; i++) for (const s of [-1, 1]) { beam(3.4, 0.22, 0.22, 0, s * 1.6, 12 - i * 7); beam(0.22, 3.4, 0.22, s * 1.6, 0, 12 - i * 7); const o = beam(0.18, 0.18, 7.6, s * 1.6, 0, 8.5 - i * 7); o.rotation.x = i % 2 ? 0.42 : -0.42; } G.add(T);
+    this.M = new THREE.Matrix4(); this.P = new THREE.Vector3(); this.Q = new THREE.Quaternion(); this.S = new THREE.Vector3(); this.C = new THREE.Color(); this.gone = [0, 0, 0];
+  }
+  show(on) { this.all.visible = on; }
+  draw(dt, e, T) {
+    const U = this.u, d = e.done(), storm = e.storm(), sky = this.sky, v = e.speed; if (e.t < 0.3) this.gone = [0, 0, 0]; U.t.value = T; U.d.value = d; U.storm.value = storm; U.run.value = e.s;
+    // First straight up; over the clouds the rocket leans over, and the Earth comes into sight.
+    const half = Math.tan(sky.wide * Math.PI / 360) * sky.low / sky.h, lean = THREE.MathUtils.smoothstep(d, 0.3, 0.85), a = 1.45 + (Math.atan(half) - 0.31 - 1.45) * lean; U.up.value.set(0, Math.cos(a), -Math.sin(a));
+    if (!e.over) sky.shake = Math.max(sky.shake, e.speed ? 0.62 * (1 - d * 0.75) : 0);
+    const p = this.fg.attributes.position, g = e.gust, wx = g.x * g.k * 1.6 - e.vx, wy = g.y * g.k * 1.6 - e.vy, fall = e.speed ? 0 : 9, len = 0.012 * v + 0.12; this.snow.material.opacity = 0.75 * storm + 0.12 * (1 - d); this.snow.visible = storm > 0.02;
+    this.flakes.forEach((q, i) => { q.x += (wx + (fall ? 3 : 0)) * dt; q.y += (wy) * dt; q.z += (v + fall) * dt; if (q.z > 2) { q.z -= DEEP; q.x = (Math.random() - 0.5) * WIDE; q.y = (Math.random() - 0.5) * WIDE; } if (Math.abs(q.x) > WIDE / 2) q.x -= Math.sign(q.x) * WIDE; if (Math.abs(q.y) > WIDE / 2) q.y -= Math.sign(q.y) * WIDE; p.setXYZ(i * 2, q.x, q.y, q.z); p.setXYZ(i * 2 + 1, q.x - wx * 0.022, q.y - wy * 0.022, q.z - len); }); p.needsUpdate = true;
+    const [mx, my] = e.mid(e.s), first = Math.ceil((e.s + 4) / EVERY), out = e.out > 0; this.hoops.material.opacity = 0.95;
+    for (let i = 0; i < HOOPS; i++) { const s = (first + i) * EVERY, [x, y] = e.mid(s), z = s - e.s, k = s > e.set.far ? 0 : Math.max(0, 1 - z / (HOOPS * EVERY)) ** 1.3 * (1 - storm * Math.min(0.75, z / 420)); this.hoops.setMatrixAt(i, this.M.compose(this.P.set(x - mx - e.x, y - my - e.y, -z), this.Q.identity(), this.S.setScalar(k ? e.set.wide : 0.001).setZ(e.set.wide))); this.hoops.setColorAt(i, this.C.set(out ? RED : i === 0 ? '#ffffff' : CREAM).multiplyScalar(0.25 + 0.75 * k)); } this.hoops.instanceMatrix.needsUpdate = this.hoops.instanceColor.needsUpdate = true;
+    // The parts sit at the edges of the window, also on a narrow screen. A dropped one falls behind.
+    const hx = Math.min(half * sky.w / sky.low, half * 1.7) * 12, hy = half * 12; this.gone.forEach((t, i) => { if (e.stage > i) this.gone[i] = t + dt; this.parts[i].visible = this.gone[i] < 2.4; });
+    this.pieces.forEach(([o, s], i) => { const n = i < 2 ? 0 : i < 3 ? 1 : 2, t = this.gone[n], shake = e.call && e.stage === n ? Math.sin(T * 60) * 0.05 : 0; if (n === 0) { o.position.set(s * (hx * 0.86 + t * 5 + t * t * 6) + shake, -hy * 0.62 - t * 2, -12 + t * t * 9); o.rotation.set(-t * 0.5, -s * t * 0.9, s * t * 0.8); } if (n === 1) { o.position.set(shake, -hy * 1.2 - t * 3 - t * t * 5, -13 + t * t * 6); o.rotation.set(t * 0.7, 0, t * 0.25); } if (n === 2) { o.scale.set(hx * 1.04, hy * 1.04, 9); o.position.set(s * (t * 4 + t * t * 14) + shake, t * 3 + t * t * 5, -8 + t * t * 4); o.rotation.set(-t * 0.6, s * t * 0.8, -s * t * 0.7); } });
+    this.tower.visible = e.s < 130; this.tower.position.set(-hx * 1.05 - 1.2, hy * 0.45, -14 + e.s);
+  }
+  glass(g, sky, e) {
+    const w = sky.w / 2, y = sky.low - Math.min(74, sky.low * 0.2), name = ['side engines', 'big tank', 'nose cover'][e.stage]; if (e.t < 3.6) return label(g, 'Stay inside the rings', w, y);
+    if (e.call) label(g, `Drop the ${name}!`, w, sky.low * 0.68, '#ff6a55', 24); else if (e.out > 0) label(g, 'Back into the rings!', w, y, RED, 19); else if (name) label(g, `${name[0].toUpperCase() + name.slice(1)}: ${Math.ceil(e.tank * 100)}% left`, w, y); else label(g, 'Almost there', w, y);
+    if (e.blow > 0) { const q = e.gust, a = Math.atan2(-q.y, q.x), cy = sky.low / 2, R = Math.min(sky.w, sky.low) * 0.3, k = Math.min(1, e.blow * 2, (2.6 - e.blow) * 5); g.save(); g.globalAlpha = k; g.translate(w - Math.cos(a) * R, cy - Math.sin(a) * R); g.rotate(a); g.strokeStyle = CREAM; g.shadowColor = '#000'; g.shadowBlur = 6; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; for (const n of [0, 1, 2]) { const x = n * 17 - 17 + Math.sin(e.t * 9) * 3; g.beginPath(); g.moveTo(x - 9, -13); g.lineTo(x + 4, 0); g.lineTo(x - 9, 13); g.stroke(); } g.restore(); label(g, 'Wind', w - Math.cos(a) * R, cy - Math.sin(a) * R + 36, CREAM, 15); }
+  }
+  // On the radar: the way from above, and the ship in it.
+  radar(g, s, e) {
+    const c = s / 2, k = c * 0.5 / e.set.wide; g.clearRect(0, 0, s, s); g.fillStyle = '#08160f'; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill(); g.fillStyle = '#17402c'; g.strokeStyle = e.out > 0 ? RED : CREAM; g.lineWidth = s * 0.035; g.beginPath(); g.arc(c, c, c * 0.5, 0, 7); g.fill(); g.stroke();
+    if (e.blow > 0) { g.strokeStyle = '#6fd39a'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(c - e.gust.x * c * 0.9, c + e.gust.y * c * 0.9); g.lineTo(c - e.gust.x * c * 0.62, c + e.gust.y * c * 0.62); g.stroke(); }
+    let x = e.x * k, y = -e.y * k; const m = Math.hypot(x, y), l = c * 0.9; if (m > l) { x *= l / m; y *= l / m; } g.fillStyle = '#ffc21a'; g.beginPath(); g.arc(c + x, c + y, s * 0.05, 0, 7); g.fill();
+  }
+}

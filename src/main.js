@@ -1,7 +1,7 @@
 import { CHAPTERS, CHOICE, ENDS, TRIPS, fill, plot, eased } from './story.js';
 import { Dock } from './dock.js';
-import { Wave } from './wave.js'; import { Tunnel } from './tunnel.js';
-const KINDS = { dock: Dock, wave: Wave, tunnel: Tunnel };
+import { Wave } from './wave.js'; import { Tunnel } from './tunnel.js'; import { Launch, STAGES } from './launch.js';
+const KINDS = { dock: Dock, wave: Wave, tunnel: Tunnel, launch: Launch };
 import { Duty } from './duty.js';
 import { Talk, WORDS } from './talk.js';
 import { Engine, Practice, Story, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
@@ -358,11 +358,11 @@ const askFlight = () => ask('Asteroid flight', 'Fly by hand and do not hit the r
 // trip: a flight of the campaign, { t, set, won, lost }, with a place to reach in place of points.
 function takeOff(l, trip) {
   closeHall(); wake(); endFlight(); if (trip) view.setRivals([]); else flown = l; sky ||= new Sky(view); sky.dress(trip?.t); sky.name = trip?.t.to; sky.shake = sky.kick = 0; sky.bits.forEach(b => b.l = 0); body.classList.remove('dead'); $('cracks').replaceChildren(); $('note').className = '';
-  const q = flying = { e: null, best: trip ? 0 : +store.get('Fly' + l) || 0, beep: 0, trip, beat: 0, quiet: 0 }; q.e = new (KINDS[trip?.t.kind] || Flight)(trip ? trip.set : l, flightEvent); if (trip?.t.duty) q.duty = new Duty(trip.t.duty, dutyEvent); $('duty').hidden = true; q.dry = !!trip?.dry; $('boost').textContent = q.dry ? 'No fuel' : 'Boost'; $('boost').classList.toggle('dry', q.dry); $('boost').classList.toggle('tank', !!q.e.sea); sky.wet.drops = []; sky.wet.sheet = 0;
+  const q = flying = { e: null, best: trip ? 0 : +store.get('Fly' + l) || 0, beep: 0, trip, beat: 0, quiet: 0 }; q.e = new (KINDS[trip?.t.kind] || Flight)(trip ? trip.set : l, flightEvent); if (trip?.t.duty) q.duty = new Duty(trip.t.duty, dutyEvent); $('duty').hidden = true; q.dry = !!trip?.dry; $('boost').textContent = q.dry ? 'No fuel' : q.e.scene === 'launch' ? 'Drop' : 'Boost'; $('boost').classList.remove('now'); $('boost').classList.toggle('dry', q.dry); $('boost').classList.toggle('tank', 'tank' in q.e); sky.wet.drops = []; sky.wet.sheet = 0;
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
   const n = +store.get('Cabins') || 0, s = $('say'), coarse = matchMedia('(pointer:coarse)').matches; store.set('Cabins', n + 1);
-  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip?.t.kind === 'dock' ? 'Follow the white door with the stick. Boost brings you closer. Let go before you touch it.' : trip?.t.kind === 'wave' ? 'Fly low over the water: Boost fills up there. Use it to stay ahead of the big wave.' : trip?.t.kind === 'tunnel' ? 'Stay in the middle, and fly through the openings. Turns push you outward.' : trip && `Fly through ${q.e.all} white rings to reach ${trip.t.to[0].toLowerCase() === 't' ? 't' + trip.t.to.slice(1) : trip.t.to}.`,
+  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip?.t.kind === 'dock' ? 'Follow the white door with the stick. Boost brings you closer. Let go before you touch it.' : trip?.t.kind === 'wave' ? 'Fly low over the water: Boost fills up there. Use it to stay ahead of the big wave.' : trip?.t.kind === 'tunnel' ? 'Stay in the middle, and fly through the openings. Turns push you outward.' : trip?.t.kind === 'launch' ? 'Steer against the wind and stay inside the rings. Press Drop when it turns red, not before.' : trip && `Fly through ${q.e.all} white rings to reach ${trip.t.to[0].toLowerCase() === 't' ? 't' + trip.t.to.slice(1) : trip.t.to}.`,
     trip?.t.kind === 'wave' && 'The map floats on the water. Fly through it, low. Then we can go up.', trip?.dry && 'You gave Knock the spare fuel, so there is no Boost here.', q.duty && 'Red tasks come up over the console. Each one you miss costs a life.', n < 3 && !trip?.t.kind && 'The planet is always below you. If it is overhead, you are upside down.', n < 3 && !trip && 'Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'].filter(Boolean);
   const hint = () => { if (flying !== q || q.e.over) return; const text = hints.shift(); if (!text) { s.className = ''; return; } s.textContent = text; s.className = 'show'; q.quiet = performance.now() + 5200; clearTimeout(sayEnd); sayEnd = setTimeout(hint, trip ? 4200 : 5000); }; if (hints.length) q.quiet = Infinity; setTimeout(hint, 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
@@ -377,6 +377,11 @@ function flightEvent(type, x) {
   if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(trip ? PAPER : BONUS, 0.25); note(x ? 'A life back' : !trip ? '+500' : e.rings < e.all ? `Ring ${e.rings} of ${e.all}` : 'All rings done', trip && !x ? '' : 'good'); }
   if (type === 'close') { sfx.whoosh(); buzz(12); note(flying.trip ? 'Close!' : 'Close! +100', 'good'); }
   if (type === 'missed') { if (trip) saga.on.missed++; sfx.clunk(); note(e.sea ? 'Missed. The map floats on' : 'Missed. On to the next', ''); }
+  if (type === 'count') { note(x ? String(x) : 'Lift off', ''); sfx.count(!x); if (!x) { sfx.boom(); buzz([200, 40, 300]); } }
+  if (type === 'wind') sfx.whoosh();
+  if (type === 'empty' && e.scene) { sfx.incoming(); buzz([60, 40, 60]); return; }
+  if (type === 'drop') { sfx.clunk(); sfx.whoosh(); buzz(60); sky.shake = Math.max(sky.shake, 1.1); sky.burst({ x: 0, y: -7, z: -12 }, '#ffd9a0', 50, 14); if (e.lives && !e.safe) note(`${STAGES[x]} gone`, ''); }
+  if (type === 'early') { sfx.wrong(); sky.shake = 1.4; note('Too early', 'bad'); }
   if (type === 'found') { saga.on.missed = Math.max(0, saga.on.missed - 1); sfx.gold(); buzz(25); flash(PAPER, 0.25); note(`Ring ${e.rings} of ${e.all}`, ''); }
   if (type === 'map') { sky.burst({ x: e.f.x * 14, y: -2, z: e.f.z * 14 }, '#ffd76a', 60, 16); sfx.gold(); buzz([30, 40, 30]); flash(PAPER, 0.3); note('You have the map', ''); if (e.under) { flying.quiet = performance.now() + 4000; say('Tobi', 'We have it! Boost, get out from under this wave!'); } }
   if (type === 'splash') { sky.wet.splash(x, innerWidth, flying.low); sfx.splash(x); buzz(30); }
@@ -430,7 +435,7 @@ function steer() {
   if (typed.size && !(typed.size === 1 && typed.has('boost'))) { x = typed.has('right') - typed.has('left'); y = typed.has('up') - typed.has('down'); }
   else if (d) { x = (d.x - d.x0) / d.far; y = (d.y0 - d.y) / d.far; }
   const m = Math.max(1, Math.hypot(x, y)); x /= m; y /= m; knob(x, y); if (d) ({ x, y } = push(x, y));
-  k.x = x; k.y = y; const b = !q.dry && (typed.has('boost') || q.boost !== undefined); if (q.e.sea) { const n = q.e.tank.toFixed(2); if (n !== q.tank) $('boost').style.setProperty('--tank', q.tank = n); } if (b && !k.boost && !q.e.over) { sfx.whoosh(); buzz(12); } k.boost = b; $('boost').classList.toggle('on', b);
+  k.x = x; k.y = y; const b = !q.dry && (typed.has('boost') || q.boost !== undefined); if ('tank' in q.e) { const n = (q.e.call ? q.e.late : q.e.tank).toFixed(2); $('boost').classList.toggle('now', !!q.e.call); if (n !== q.tank) $('boost').style.setProperty('--tank', q.tank = n); } if (b && !k.boost && !q.e.over) { if (!q.e.scene) sfx.whoosh(); buzz(12); } k.boost = b; $('boost').classList.toggle('on', b);
 }
 function letGo() { typed.clear(); knob(0, 0); $('stick').classList.remove('on'); $('boost').classList.remove('on'); if (flying) { flying.drag = null; flying.boost = undefined; Object.assign(flying.e.stick, { x: 0, y: 0, boost: false }); } }
 $('boost').addEventListener('pointerdown', e => { if (!flying || flying.e.over) return; e.preventDefault(); $('boost').setPointerCapture?.(e.pointerId); flying.boost = e.pointerId; });
@@ -507,7 +512,7 @@ function finish(c, head, name, place) {
 }
 // After every crash the flight is a little easier, and after the second one it can be skipped.
 function voyage(t, then, dry, place, tries = 0) {
-  const why = { dock: 'That was a bump, not a hello. I patched the ship, and I asked Knock to turn slower. Once more?', wave: 'We are very wet. I patched the ship, and I found a calmer way. Once more?', tunnel: 'The door spat us out again. I patched the ship, and I think it bends less now. Once more?' }[t.kind] || 'The stones won this time. I patched the ship, and I know a calmer way. Once more?';
+  const why = { dock: 'That was a bump, not a hello. I patched the ship, and I asked Knock to turn slower. Once more?', wave: 'We are very wet. I patched the ship, and I found a calmer way. Once more?', launch: 'You wake up again. That is not how you remember it. Launch day, once more?', tunnel: 'The door spat us out again. I patched the ship, and I think it bends less now. Once more?' }[t.kind] || 'The stones won this time. I patched the ship, and I know a calmer way. Once more?';
   takeOff(null, { t, dry, set: eased(t, tries), won: then, lost: () => tale({ head: 'The ship went dark', name: t.name, place: t.place ?? t.from ?? place, pages: [['Tobi', why]], last: 'Try again', then: () => voyage(t, then, dry, place, tries + 1), skip: tries ? 'Skip this flight' : 'Main menu', onskip: tries ? () => { saga.on.skipped++; then(); } : () => show('menu') }) });
 }
 function fly(c, at) { wake(); begin([], { story: c, at, ease: 1 + Math.min(1.2, fails * 0.3) }); }

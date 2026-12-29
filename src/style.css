@@ -169,3 +169,4 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 #boost.dry{opacity:.55;font-size:18px}
 #tale:has(#talestars:not([hidden])){max-height:calc(100dvh - 24px)}
 #boost.tank{position:relative}#boost.tank::after{content:"";position:absolute;left:14%;right:14%;bottom:14%;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ink) calc(var(--tank,1)*100%),#0003 0)}
+#boost.now{animation:now .35s infinite alternate}@keyframes now{from{background:none}to{background:#ff3420cc;color:#fff}}
