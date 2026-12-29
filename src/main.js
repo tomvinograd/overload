@@ -32,7 +32,7 @@ try {
   });
 } catch (e) { document.querySelector('#menu .lead').textContent = 'This browser cannot show 3D (WebGL), so the game cannot run here.'; throw e; }
 
-const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') { view.place(); openHall(); } };
+const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') { view.place(); openHall(); checkVersion(); } };
 function sill() { const y = (1 - view.limit) / 2 * innerHeight; body.style.setProperty('--sill', y + 'px'); room4rocks(); }
 function room4rocks() {
   const h = innerHeight, b = body.dataset.screen === 'play' ? Math.max(62, $('cards').getBoundingClientRect().bottom, $('tip').getBoundingClientRect().bottom) : 0, names = $('rivals').classList.contains('many') ? $('rivals').offsetHeight : 0, bottom = (1 - view.limit) / 2 * h - names;
@@ -503,6 +503,19 @@ const paintMute = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24" fill="
 $('mute').onclick = () => { wake(); mute(!isMuted()); paintMute(); }; paintMute();
 addEventListener('pagehide', () => { room?.send('bye'); if (seek) hall?.send('bye'); });
 if (/^#\d{5}$/.test(location.hash)) { $('code').value = location.hash.slice(1); $('find').className = ''; document.querySelector('#joinform button').className = 'big'; }
+
+// ---- which version this is ----
+// The number is always there; with a connection it also says whether the site has a newer one.
+const paintVersion = text => $('version').replaceChildren(el('b', '', 'Version ' + VERSION), ` (${DAY})${text}`);
+async function checkVersion() {
+  if (!location.protocol.startsWith('http') || body.dataset.screen !== 'menu') return;
+  try {
+    const { version } = await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json(); if (!(version > 0)) return;
+    if (version <= VERSION) return paintVersion(', up to date');
+    paintVersion(`. Version ${version} is out, getting it now…`); (await navigator.serviceWorker?.getRegistration())?.update();
+  } catch { paintVersion(''); }
+}
+paintVersion(''); checkVersion(); setInterval(checkVersion, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
 // ---- installing, and updates ----
 const web = location.protocol === 'https:' || location.hostname === '127.0.0.1', apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
