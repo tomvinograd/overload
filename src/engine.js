@@ -1,8 +1,10 @@
 // The rules of the game. No screen, no sound: everything here can run in Node.
 export const CONTROLS = ['throttle', 'switches', 'slider', 'plug', 'wheel', 'seq', 'button', 'knob', 'rocks'];
 // Controls with a part that can break off and float away. Until it is back, that control does not work.
+// A loose part is no task: it can stay off for as long as nothing needs it. A task that needs it gets more time, to put it back first.
 export const PARTS = { knob: 'Knob', throttle: 'Lever', slider: 'Slider', switches: 'Switch', seq: 'Button', wheel: 'Wheel', button: 'Pump' };
 export const LIVES = 3;
+const LOOSE_MOST = 3, REPAIR = 0.45;       // how many break off by themselves; REPAIR: part of the time of 'fix' that is added
 // After a lost life every other task gets at least this many seconds, so one slip does not cost all lives.
 const MERCY = 3;
 
@@ -19,12 +21,12 @@ export const ATTACKS = {
   jam: { level: 1, name: 'Radio jam', hint: 'Radio to retune', gives: ['slider'] },
   surge: { level: 1, name: 'Power surge', hint: 'Power to reset', gives: ['knob'] },
   rocks: { level: 1, name: 'Rock storm', hint: '2 rocks to shoot', gives: ['rocks'] },
-  virus: { level: 2, name: 'Virus', hint: 'Color code, cards jump', gives: ['seq'], fx: 'glitch' },
   leak: { level: 2, name: 'Steam leak', hint: 'Valve to spin, in fog', gives: ['wheel'], fx: 'fog' },
-  breach: { level: 2, name: 'Hull breach', hint: 'A part breaks off', gives: ['fix'], fx: 'shake' },
-  blackout: { level: 3, name: 'Blackout', hint: '2 tasks, lights out', gives: ['switches', 'plug'], fx: 'dark' },
+  breach: { level: 2, name: 'Hull breach', hint: 'A part you need breaks off', gives: ['fix'], fx: 'shake' },
+  blackout: { level: 2, name: 'Blackout', hint: 'Switches to set, lights out', gives: ['switches'], fx: 'dark' },
+  virus: { level: 3, name: 'Virus', hint: 'Color code, cards jump', gives: ['seq'], fx: 'glitch' },
   meltdown: { level: 3, name: 'Meltdown', hint: '2 long tasks, in fog', gives: ['button', 'wheel'], fx: 'fog' },
-  breakup: { level: 3, name: 'Break-up', hint: '2 parts break off', gives: ['fix', 'fix'], fx: 'shake' },
+  breakup: { level: 3, name: 'Break-up', hint: '2 parts you need break off', gives: ['fix', 'fix'], fx: 'shake' },
 };
 export const DEFAULT_ATTACK = 'jam';
 // Controls whose tasks can be optional at each level.
@@ -55,7 +57,7 @@ export class Engine {
     this.done = 0; this.sent = 0; this.ids = 0;
     this.nextSpawn = 0.2; this.nextGold = 1e9; this.nextBreak = 8; this.last = null;
     this.round = 1; this.roundLeft = ROUND_SECONDS; this.resting = false; this.plan = null;     // plan: the attack picked for this round
-    this.held = {};
+    this.held = {}; this.broken = new Map();      // broken: control -> its loose part
     this.ctl = { knob: this.int(0, 9), throttle: this.int(1, 5), slider: this.int(1, 8), switches: this.int(0, 15), plug: this.int(0, 3) };
   }
   int(a, b) { return a + Math.floor(this.rnd() * (b - a + 1)); }
@@ -66,13 +68,19 @@ export class Engine {
   make(control, source, extra = {}) {
     const lvl = Math.min(1, this.t / 100), level = ATTACKS[extra.attack]?.level || 1, hard = source === 'gold' ? level - 1 : source === 'attack' && level > 1 ? 1 : 0;
     const k = { id: ++this.ids, control, kind: control, source, prog: 0, ...extra };
-    if (k.fix) { k.kind = 'fix'; k.part = control === 'switches' || control === 'seq' ? this.int(0, 3) : 0; }
-    else this.demand(k, control, lvl, hard);
-    k.total = k.left = seconds(k.kind, this.t, source === 'gold' ? GOLD_TIME[level - 1] : source === 'attack' ? 1.1 : 1);
+    this.demand(k, control, lvl, hard);
+    k.total = k.left = seconds(k.kind, this.t, source === 'gold' ? GOLD_TIME[level - 1] : source === 'attack' ? 1.1 : 1) + (this.broken.has(control) ? seconds('fix', this.t) * REPAIR : 0);
     this.tasks.push(k); this.last = control;
     this.on('task', k);
     return k;
   }
+  // A part comes off, and goes back on.
+  snap(control) {
+    if (this.broken.has(control)) return;
+    const p = { id: 'p' + ++this.ids, control, part: control === 'switches' || control === 'seq' ? this.int(0, 3) : 0 };
+    this.held[control] = false; this.broken.set(control, p); this.on('break', p);
+  }
+  attach(p) { if (!this.dead && this.broken.get(p.control) === p) { this.broken.delete(p.control); this.on('fixed', p); } }
   demand(k, control, lvl, hard) {
     if (control === 'knob') k.want = this.other(0, 9, this.ctl.knob, 2);
     if (control === 'throttle') k.want = this.other(1, 5, this.ctl.throttle);
@@ -109,20 +117,22 @@ export class Engine {
   unload() {
     while (this.waiting.length) {
       const w = this.waiting[0], fix = w.give === 'fix';
-      let control = fix ? this.pick(Object.keys(PARTS)) : w.give;
+      const parts = Object.keys(PARTS), whole = parts.filter(c => !this.broken.has(c));
+      let control = fix ? this.pick(whole) || this.pick(parts) : w.give;
       const there = control && this.busy(control);
       if (there && there.source === 'attack') control = this.pick();
       else if (there) this.drop(there);
       if (!control) return;
       this.waiting.shift();
       if (w.fx) { this.fx[w.fx] = FX_SECONDS; this.on('fx', w.fx); }
-      this.make(control, 'attack', { attack: w.attack, from: w.from, fix });
+      if (fix) this.snap(control);
+      this.make(control, 'attack', { attack: w.attack, from: w.from });
     }
   }
   // The round is over: the console is cleared, but attacks that were not dealt with come back in the next one.
   rest() {
     this.resting = true;
-    for (const k of [...this.tasks]) { this.drop(k); if (k.source === 'attack') this.waiting.push({ attack: k.attack, from: k.from, give: k.fix ? 'fix' : k.control }); }
+    for (const k of [...this.tasks]) { this.drop(k); if (k.source === 'attack') this.waiting.push({ attack: k.attack, from: k.from, give: k.control }); }
     for (const f in this.fx) { delete this.fx[f]; this.on('fxend', f); }
     this.on('rest');
   }
@@ -158,9 +168,10 @@ export class Engine {
     if ((this.roundLeft -= dt) <= 0) { this.rest(); return; }
     for (const f in this.fx) if ((this.fx[f] -= dt) <= 0) { delete this.fx[f]; this.on('fxend', f); }
     for (const k of [...this.tasks]) {
-      if (k.kind === 'hold') {
+      if (this.broken.has(k.control)) k.prog = 0;
+      else if (k.kind === 'hold') {
         if (this.held.button) { k.prog += dt; if (k.prog >= k.want) { this.finish(k); continue; } } else k.prog = 0;
-      } else if (k.kind !== 'fix' && k.control in this.ctl) {
+      } else if (k.control in this.ctl) {
         // Passing over the right place is not enough: let go there, or stay a moment.
         if (this.ctl[k.control] === k.want) { k.rest = (k.rest || 0) + dt; if (!this.held[k.control] || k.rest > 0.3) { this.finish(k); continue; } } else k.rest = 0;
       }
@@ -180,8 +191,8 @@ export class Engine {
       } else this.nextSpawn = 0.3;
     }
     if ((this.nextBreak -= dt) <= 0) {
-      const c = this.tasks.filter(k => k.source !== 'gold').length < p.cap && this.pick(Object.keys(PARTS));
-      if (c) { this.make(c, 'normal', { fix: true }); this.nextBreak = p.breakEvery * (0.8 + this.rnd() * 0.4); this.nextSpawn = Math.max(this.nextSpawn, p.every * 0.6); } else this.nextBreak = 0.5;
+      const c = this.broken.size < LOOSE_MOST && this.pick(Object.keys(PARTS).filter(x => !this.broken.has(x)));
+      if (c) { this.snap(c); this.nextBreak = p.breakEvery * (0.8 + this.rnd() * 0.4); } else this.nextBreak = 0.5;
     }
     if ((this.nextGold -= dt) <= 0) {
       const c = this.plan && !this.tasks.some(k => k.source === 'gold') && this.pick(OPTIONAL[ATTACKS[this.plan].level - 1]);
@@ -191,17 +202,16 @@ export class Engine {
   }
 
   // What the hands do.
-  hold(control, on) { this.held[control] = on; if (control === 'button' && on) this.press(); }
-  set(control, v) { if (this.ctl[control] === v) return false; this.ctl[control] = v; return true; }
-  toggle(i) { this.ctl.switches ^= 1 << i; }
+  hold(control, on) { if (on && this.broken.has(control)) return; this.held[control] = on; if (control === 'button' && on) this.press(); }
+  set(control, v) { if (this.broken.has(control) || this.ctl[control] === v) return false; this.ctl[control] = v; return true; }
+  toggle(i) { if (!this.broken.has('switches')) this.ctl.switches ^= 1 << i; }
   press() { const k = this.busy('button'); if (k && k.kind === 'mash' && ++k.prog >= k.want) this.finish(k); }
-  turn(rad) { const k = this.busy('wheel'); if (k?.kind === 'wheel') { k.prog += rad / (2 * Math.PI); if (Math.abs(k.prog) >= k.want) this.finish(k); } }
+  turn(rad) { if (this.broken.has('wheel')) return; const k = this.busy('wheel'); if (k?.kind === 'wheel') { k.prog += rad / (2 * Math.PI); if (Math.abs(k.prog) >= k.want) this.finish(k); } }
   color(i) {
-    const k = this.busy('seq'); if (k?.kind !== 'seq') return;
+    const k = !this.broken.has('seq') && this.busy('seq'); if (k?.kind !== 'seq') return;
     if (k.want[k.prog] === i) { if (++k.prog >= k.want.length) this.finish(k); }
     else { k.prog = k.want[0] === i ? 1 : 0; this.on('wrong', k); }
   }
-  attach(k) { if (!this.dead && k.kind === 'fix' && this.tasks.includes(k)) this.finish(k); }
   rock() { const k = this.busy('rocks'); if (k && ++k.prog >= k.want) this.finish(k); }
 
   calm() { this.roundLeft = this.nextSpawn = this.nextGold = this.nextBreak = 1e9; for (const k of [...this.tasks]) this.drop(k); }
@@ -224,19 +234,19 @@ export class Practice extends Engine {
   }
   choose(control) {
     // A press beside a loose part is a missed grab, not a wish for rocks.
-    if (this.mode !== 'one' || control === this.only || (control === 'rocks' && this.tasks.some(k => k.fix))) return;
-    for (const k of [...this.tasks]) this.drop(k);
+    if (this.mode !== 'one' || control === this.only || (control === 'rocks' && this.broken.size)) return;
+    for (const k of [...this.tasks]) this.drop(k); for (const p of [...this.broken.values()]) this.attach(p);
     this.only = control; this.turns = 0; this.gap = 0.5; this.on('chosen', control);
   }
   give() {
     if (this.mode === 'learn') {
       const kind = LESSONS[this.step >> 1], free = this.step % 2 === 0;
-      if (kind === 'fix') this.make(this.pick(Object.keys(PARTS)), 'normal', { fix: true, free });
+      if (kind === 'fix') { const c = [...this.broken.keys()][0] || this.pick(Object.keys(PARTS)); this.snap(c); this.make(c, 'normal', { free, lesson: 'fix' }); }
       else this.make(kind === 'mash' || kind === 'hold' ? 'button' : kind, 'normal', { kind, free });
       return;
     }
-    const c = this.only, fix = c in PARTS && ++this.turns % 4 === 0; this.t = this.speed[c] || 0;
-    this.make(c, 'normal', { fix, free: !(c in this.speed) });
+    const c = this.only; this.t = this.speed[c] || 0; if (c in PARTS && ++this.turns % 4 === 0) this.snap(c);
+    this.make(c, 'normal', { free: !(c in this.speed) });
   }
   finish(k) {
     this.bestRow = Math.max(this.bestRow, ++this.row); this.gap = 0.55;

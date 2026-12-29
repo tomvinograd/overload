@@ -310,11 +310,12 @@ export class Cockpit {
   release() { for (const g of this.grabs.values()) g.part ? g.part.held = null : this.act.hold(g.kind, false); this.grabs.clear(); }
 
   // parts that broke off
+  // task: the loose part { id, control, part, color }; color is set while a task needs it.
   addPart(task) {
     const kind = task.control, M = this.m, src = kind === 'switches' ? M.sw[task.part].lever : kind === 'seq' ? M.seq[task.part].cap : M[kind];
     for (const [id, g] of this.grabs) if (g.kind === kind) { this.grabs.delete(id); this.act.hold(kind, false); }
     const o = new THREE.Group(), c = src.clone(); c.position.set(0, 0, kind === 'switches' ? -0.12 : -0.05); c.scale.setScalar(1); o.add(c); o.traverse(q => { q.castShadow = q.receiveShadow = false; });
-    const tint = '#ff3420', halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: tint, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false })), reach = LOOSE[kind][1]; halo.scale.setScalar(reach * 5); o.add(halo);
+    const tint = '#fff3d6', halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: tint, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false })), reach = LOOSE[kind][1]; halo.scale.setScalar(reach * 5); o.add(halo);
     const home = src.position.clone(), socket = new THREE.Mesh(new THREE.RingGeometry(reach * 0.72, reach * 0.72 + 0.05, 36), new THREE.MeshBasicMaterial({ color: tint, transparent: true, toneMapped: false, depthWrite: false })); socket.position.set(home.x, home.y, 0.075); this.tiles[kind].add(socket);
     const at = this.tiles[kind].localToWorld(home.clone()), n = at.clone().project(this.cam), used = [...this.parts.values()].map(q => q.lane), lane = [0, 1, 2, 3].sort(() => Math.random() - 0.5).sort((a, b) => used.filter(x => x === a).length - used.filter(x => x === b).length)[0];
     src.visible = false; this.dirty = 2;
@@ -343,7 +344,9 @@ export class Cockpit {
       }
       q.o.position.copy(this.at(q.x, q.y, D)); q.o.scale.setScalar(D / q.deep * LOOSE[q.kind][0] * (q.held ? 1.12 : 1));
       if (q.held) q.o.quaternion.slerp(this.panel.quaternion, 1 - Math.exp(-dt * 12)); else q.o.rotateOnAxis(q.axis, dt * q.spin);
-      q.halo.material.opacity = this.fx.dark ? 1 : 0.45; const b = 0.5 + 0.5 * Math.sin(q.t * 9); q.socket.material.opacity = 0.35 + 0.65 * b; q.socket.scale.setScalar(1 + 0.12 * b);
+      // Not needed now: calm. Needed by a task: its color, and the empty place blinks.
+      const need = q.task.color, b = need ? 0.5 + 0.5 * Math.sin(q.t * 9) : 0; q.halo.material.color.set(need || '#fff3d6'); q.socket.material.color.set(need || '#8a8068');
+      q.halo.material.opacity = this.fx.dark ? 1 : need ? 0.55 : 0.16; q.socket.material.opacity = need ? 0.35 + 0.65 * b : 0.55; q.socket.scale.setScalar(1 + 0.12 * b);
     }
   }
 

@@ -46,23 +46,24 @@ function note(text, kind) { const n = $('note'); n.textContent = text; n.classNa
 function flash(color, a) { const f = $('flash'); f.style.background = color; f.animate([{ opacity: a }, { opacity: 0 }], { duration: 450 }); }
 
 // ---- task cards ----
-const NAME = { knob: 'Power', throttle: 'Thrust', slider: 'Radio', switches: 'Switch', seq: 'Colors', wheel: 'Valve', mash: 'Pump', hold: 'Pump', plug: 'Cable', rocks: 'Rocks', fix: 'Repair' };
-const HOW = { knob: 'turn to', throttle: 'push to', slider: 'slide to', switches: 'set to', seq: 'press in order', wheel: 'spin', mash: 'hit', hold: 'hold down', plug: 'plug into', rocks: 'shoot', fix: 'attach the' };
-const VERB = { knob: 'Turn power to', throttle: 'Push thrust to', slider: 'Slide radio to', switches: 'Set switches', seq: 'Press colors', wheel: 'Spin the valve', mash: 'Hit the pump', hold: 'Hold the pump', plug: 'Plug cable into', rocks: 'Shoot asteroids', fix: 'Attach the' };
+const NAME = { knob: 'Power', throttle: 'Thrust', slider: 'Radio', switches: 'Switch', seq: 'Colors', wheel: 'Valve', mash: 'Pump', hold: 'Pump', plug: 'Cable', rocks: 'Rocks' };
+const HOW = { knob: 'turn to', throttle: 'push to', slider: 'slide to', switches: 'set to', seq: 'press in order', wheel: 'spin', mash: 'hit', hold: 'hold down', plug: 'plug into', rocks: 'shoot' };
+const VERB = { knob: 'Turn power to', throttle: 'Push thrust to', slider: 'Slide radio to', switches: 'Set switches', seq: 'Press colors', wheel: 'Spin the valve', mash: 'Hit the pump', hold: 'Hold the pump', plug: 'Plug cable into', rocks: 'Shoot asteroids' };
 function addCard(k) {
   const c = el('div', `card ${k.source === 'gold' ? 'bonus' : 'must'}`), s = el('small', '', NAME[k.kind]), w = el('div', 'want'), bar = el('div', 'bar'), i = el('i');
-  s.append(el('em', '', k.source === 'gold' ? (round.story ? '+ help' : '+ attack') : HOW[k.kind]));
+  const em = el('em'), how = k.source === 'gold' ? (round.story ? '+ help' : '+ attack') : HOW[k.kind]; s.append(em);
   if (k.kind === 'switches') { const g = el('div', 'sw'); for (let n = 0; n < 4; n++) g.append(el('i', k.want >> n & 1 ? 'on' : '')); w.append(g); }
   else if (k.kind === 'seq') { w.classList.add('dots'); if (k.want.length > 3) c.classList.add('busy'); for (const q of k.want) { const d = el('span', 'dot', SEQ[q].mark); d.style.background = SEQ[q].css; w.append(d); } }
-  else if (k.kind === 'fix') { w.classList.add('word'); w.textContent = PARTS[k.control]; }
   else if (k.kind === 'plug') w.textContent = SOCKETS[k.want];
   else if (typeof k.want === 'number') w.textContent = k.want;
-  bar.append(i); c.append(el('span', 'sign'), s, w, bar); $('cards').append(c); cards.set(k, { c, w, i }); room4rocks();
+  bar.append(i); c.append(el('span', 'sign'), s, w, bar); $('cards').append(c); cards.set(k, { c, w, i, em, how }); room4rocks();
 }
 function dropCard(k, how) { const q = cards.get(k); if (!q) return; cards.delete(k); q.c.classList.add(how); setTimeout(() => { q.c.remove(); room4rocks(); }, how === 'ok' ? 260 : 230); }
 function paintCards() {
+  for (const p of engine.broken.values()) { const k = engine.busy(p.control); p.color = !k ? null : k.source === 'gold' ? BONUS : MUST; }
   for (const [k, q] of cards) {
     const u = Math.max(0, k.left / k.total), late = k.source !== 'gold' && !k.free && k.left < 2.6; q.i.style.transform = `scaleX(${u})`; q.c.classList.toggle('late', late);
+    const how = engine.broken.has(k.control) ? 'repair first' : q.how; if (how !== q.said) q.em.textContent = q.said = how;
     let t = null;
     if (k.kind === 'mash' || k.kind === 'rocks') t = '×' + (k.want - k.prog);
     if (k.kind === 'wheel') t = '×' + Math.max(0, k.want - Math.abs(k.prog)).toFixed(1);
@@ -86,9 +87,10 @@ function begin(rivals, opts) {
 function stopRound() { endRest(); delete body.dataset.practice; delete body.dataset.story; $('say').className = ''; view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
 
 function event(type, k) {
-  if (type === 'task' && k.kind === 'fix') { addCard(k); view.addPart(k); view.shake = Math.max(view.shake, 0.6); sfx.snap(); buzz(30); }
-  else if (type === 'task') { addCard(k); if (k.control === 'rocks') view.addRocks(k); k.source === 'gold' ? sfx.gold() : k.source === 'normal' && sfx.task(); }
-  if (type === 'done' || type === 'gone') { dropCard(k, type === 'done' ? 'ok' : 'lost'); view.ring(k.control); if (k.control === 'rocks') view.dropRocks(k); if (k.kind === 'fix') view.dropPart(k, type === 'done'); }
+  if (type === 'break') { view.addPart(k); view.shake = Math.max(view.shake, 0.6); sfx.snap(); buzz(30); }
+  if (type === 'fixed') view.dropPart(k, true);
+  if (type === 'task') { addCard(k); if (k.control === 'rocks') view.addRocks(k); k.source === 'gold' ? sfx.gold() : k.source === 'normal' && sfx.task(); }
+  if (type === 'done' || type === 'gone') { dropCard(k, type === 'done' ? 'ok' : 'lost'); view.ring(k.control); if (k.control === 'rocks') view.dropRocks(k); }
   if (type === 'done') { sfx.done(); buzz(25); if (k.source === 'gold' && !round.story) attack(k.attack); }
   if (type === 'gift') { sfx.gold(); paintLives(); note(k ? 'A life back' : 'More time', 'good'); }
   if (type === 'beat') say(k[1], k[2]);
@@ -96,7 +98,7 @@ function event(type, k) {
   if (type === 'wrong') { sfx.wrong(); cards.get(k)?.c.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 160 }); }
   if (type === 'fx') { view.fx[k] = true; if (k === 'fog') $('fog').className = 'on'; if (k === 'glitch') body.classList.add('glitch'); }
   if (type === 'fxend') { delete view.fx[k]; if (k === 'fog') $('fog').className = ''; if (k === 'glitch') body.classList.remove('glitch'); }
-  if (type === 'task' || type === 'chosen') paintTip();
+  if (['task', 'chosen', 'break', 'fixed'].includes(type)) paintTip();
   if (type === 'chosen') for (const c in view.rings) view.ring(c);
   if (type === 'slip') { sfx.wrong(); buzz([60, 40, 60]); flash(MUST, 0.35); note('Too late', 'bad'); }
   if (type === 'learned') { const q = round; view.release(); view.live = false; setTimeout(() => round === q && report(), 800); }
@@ -228,7 +230,7 @@ function result(final) {
   const best = Math.max(+store.get('Best') || 0, engine.t); store.set('Best', best);
   $('result').className = 'sheet ' + (won ? 'won' : 'lost'); $('verdict').textContent = won ? 'You win' : 'You are out';
   const gone = won && [...q.rivals.values()].every(r => r.gone);
-  const k = q.killer, last = k && `Last life lost: ${VERB[k.kind].toLowerCase()}${{ knob: 1, throttle: 1, slider: 1 }[k.kind] ? ' ' + k.want : k.kind === 'plug' ? ' ' + SOCKETS[k.want] : k.kind === 'fix' ? ' ' + PARTS[k.control].toLowerCase() : ''}.`;
+  const k = q.killer, last = k && `Last life lost: ${VERB[k.kind].toLowerCase()}${{ knob: 1, throttle: 1, slider: 1 }[k.kind] ? ' ' + k.want : k.kind === 'plug' ? ' ' + SOCKETS[k.want] : ''}.`;
   $('why').textContent = k ? (rows.length > 2 ? `You came ${nth(rows.findIndex(r => r.me) + 1)} of ${rows.length}. ` : '') + last + (final ? '' : ' The others fly on until one is left.') : gone ? (q.rivals.size > 1 ? 'The others lost the connection.' : 'Your rival lost the connection.') : won ? 'You flew longer than everyone else.' : '';
   $('s-done').textContent = engine.done; $('s-sent').textContent = engine.sent; $('s-best').textContent = time(best);
   if (!q.shown) { q.shown = true; won ? sfx.win() : sfx.lose(); if (room) { room.playing = false; room.hello(); } }
@@ -318,11 +320,11 @@ function practice(mode) { closeHall(); begin([], { practice: mode }); }
 const TIP = {
   knob: k => `Turn the power knob to ${k.want}`, throttle: k => `Move the thrust lever to ${k.want}`, slider: k => `Slide the radio to ${k.want}`, switches: () => 'Set the switches like on the card',
   seq: () => 'Press the colors in this order', wheel: k => `Spin the valve ${k.want} times`, mash: k => `Hit the pump ${k.want} times`, hold: () => 'Hold the pump down until it is done', plug: k => `Drag the cable to ${SOCKETS[k.want]}`,
-  rocks: k => `Shoot ${k.want} rocks: touch them`, fix: k => `Drag the ${PARTS[k.control].toLowerCase()} back to its place`,
+  rocks: k => `Shoot ${k.want} rocks: touch them`, loose: k => `Drag the ${PARTS[k.control].toLowerCase()} back to its place`,
 };
 function paintTip() {
   const e = engine, k = e.tasks[0], [b, s] = $('tip').children; if (!e.mode) return;
-  b.textContent = e.mode === 'all' ? '' : k ? TIP[k.kind](k) : e.mode === 'one' && !e.only ? 'Touch a control to practice it' : '';
+  b.textContent = e.mode === 'all' ? '' : k ? TIP[e.broken.has(k.control) ? 'loose' : k.kind](k) : e.mode === 'one' && !e.only ? 'Touch a control to practice it' : '';
   s.textContent = e.mode === 'learn' ? (!k ? '' : k.free ? 'Take your time, there is no timer yet' : 'Now before the time runs out') : e.mode === 'one' ? (e.only ? 'Touch another control to change' : 'For rocks, touch the window') : '';
   room4rocks();
 }

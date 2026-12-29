@@ -19,7 +19,7 @@ export const CHAPTERS = [
     before: [['', 'Behind Saturn hangs a round hole in space. Nobody knows who left it there.'],
       ['Tobi', 'Think of space as a sheet of paper. Fold it, push a pencil through. We are the pencil.'],
       ['Tobi', 'On the other side is Lantern. Probably.']],
-    beats: [[1, 'Tobi', 'Parts may come off. Please put them back.'], [7, 'Tobi', 'We are inside. Do not ask me where that is.', 'shake'], [12, 'You', 'Is it supposed to bend like that?', 'glitch'], [16, 'Tobi', 'I see stars! New ones!']],
+    beats: [[1, 'Tobi', 'Parts may come off. Put them back when you need them.'], [7, 'Tobi', 'We are inside. Do not ask me where that is.', 'shake'], [12, 'You', 'Is it supposed to bend like that?', 'glitch'], [16, 'Tobi', 'I see stars! New ones!']],
     after: [['', 'It is quiet again. There are stars everywhere, and not one of them is where it should be.']] },
   { name: 'One hour', place: 'sea', kit: [...MORE, 'wheel', 'rocks'], from: 7, goal: 20, breaks: true, rate: 0.25, years: [8, 20],
     before: [['', 'On the way lies a world that is all sea. An old probe landed there, with the only map of Lantern.'],

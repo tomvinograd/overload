@@ -20,7 +20,7 @@ export async function relay() {
   await new Promise(r => w.on('listening', r)); return '?relay=ws://127.0.0.1:' + w.address().port;
 }
 // Answers both questions of the break.
-const LV = { jam: 1, surge: 1, rocks: 1, virus: 2, leak: 2, breach: 2, blackout: 3, meltdown: 3, breakup: 3 };
+const LV = { jam: 1, surge: 1, rocks: 1, virus: 3, leak: 2, breach: 2, blackout: 2, meltdown: 3, breakup: 3 };
 export async function pick(p, key) { await wait(500); await p.click(`[data-hard="${LV[key]}"]`); await wait(300); await p.click(`[data-pick=${key}]`); }
 // Real fingers (or a real mouse) on the page. do(kind, k): works one control through the screen; k = { want, ctl }.
 export async function hands(p, touch) {
@@ -42,7 +42,9 @@ export async function hands(p, touch) {
     if (kind === 'hold') { const q = await at('button', 0, 0); await ev('d', q.x, q.y); await wait(k.want * 1000 + 120); await ev('u', q.x, q.y); }
     if (kind === 'plug') await path('plug', [[COL[k.ctl.plug], 0.06], [0, 0], [COL[k.want], 0.06]]);
     if (kind === 'rocks') { await p.waitForFunction(() => [...overload.view.rocks.values()].every(r => r.t > 0.6), { polling: 30 }); for (let i = 0; i < 12; i++) { const r = await p.evaluate(() => overload.view.rockSpots()); if (!r.length) break; await ev('d', r[0].x, r[0].y); await ev('u', r[0].x, r[0].y); await wait(20); } }
-    if (kind === 'fix') { const q = await p.evaluate(() => overload.view.partSpots()[0]); await ev('d', q.from.x, q.from.y); for (let i = 1; i < 9; i++) await ev('m', q.from.x + (q.to.x - q.from.x) * i / 8, q.from.y + (q.to.y - q.from.y) * i / 8); await ev('u', q.to.x, q.to.y); }
+    if (kind === 'fix') { let q; // the part floats: on a slow computer the first grab can miss it
+      for (let i = 0; i < 5; i++) { q = await p.evaluate(() => overload.view.partSpots()[0]); await ev('d', q.from.x, q.from.y); if (await p.evaluate(() => [...overload.view.parts.values()].some(x => x.held))) break; await ev('u', q.from.x, q.from.y); }
+      for (let i = 1; i < 9; i++) await ev('m', q.from.x + (q.to.x - q.from.x) * i / 8, q.from.y + (q.to.y - q.from.y) * i / 8); await ev('u', q.to.x, q.to.y); }
   };
   return { ev, at, tap, work };
 }
