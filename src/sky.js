@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FAR, MOST, RING, surface, axisOf, angleOf } from './flight.js';
 
+const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
 const RED = '#ff3420', BLUE = '#2fc4ff', DUST = 220, BOX = 110, BITS = 160;
 const mat = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2, ...more });
 export function stone(detail, look) {
@@ -17,24 +18,28 @@ export class Sky {
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.5, 1400);
     const dome = view.dome.clone(); dome.renderOrder = -5; S.add(dome);
     // A planet that is always below, wherever the ship points: overhead means upside down. It is drawn behind everything that flies.
-    this.ground = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { at: { value: new THREE.Vector2() } },
+    this.ground = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { at: { value: new THREE.Vector2() }, low: { value: new THREE.Color() }, high: { value: new THREE.Color() }, rim: { value: new THREE.Color() } },
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 d;uniform vec2 at;float h(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+      fragmentShader: `varying vec3 d;uniform vec2 at;uniform vec3 low,high,rim;float h(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
         float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
         void main(){vec3 v=normalize(d);const float D=1.0038;float b=D*v.y,q=b*b-(D*D-1.),e=-.087-v.y;
-        if(e<0.){float a=exp(e*22.);if(a<.02)discard;gl_FragColor=vec4(vec3(.35,.85,.75)*a*.6,a*.6);return;}
+        if(e<0.){float a=exp(e*22.);if(a<.02)discard;gl_FragColor=vec4(pow(rim,vec3(.6))*a*.6,a*.6);return;}
         float t=-b-sqrt(max(q,0.));vec2 p=v.xz*t+at+7.;float far=smoothstep(.0,.06,t);
         float land=n(p*160.)*.55+n(p*430.)*.3+mix(n(p*1300.),.5,far)*.15,cloud=n(p*230.+40.)*.6+mix(n(p*800.+9.),.5,far)*.4;
-        vec3 c=mix(vec3(.015,.09,.085),vec3(.08,.2,.07),smoothstep(.42,.58,land));c=mix(c,vec3(.42,.55,.5),smoothstep(.55,.82,cloud)*.6);
-        c=mix(c,vec3(.3,.75,.65),exp(-e*14.)*.75);gl_FragColor=vec4(pow(c,vec3(.8)),1.);}`, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+        vec3 c=mix(low,high,smoothstep(.42,.58,land));c=mix(c,vec3(.42,.55,.5),smoothstep(.55,.82,cloud)*.6);
+        c=mix(c,rim*1.15,exp(-e*14.)*.75);gl_FragColor=vec4(pow(c,vec3(.8)),1.);}`, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     const planet = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 24), this.ground); planet.renderOrder = -3; S.add(planet);
     const sunAt = new THREE.Vector3(-0.55, 0.42, -0.72), sun = new THREE.DirectionalLight('#ffe6c4', 3.4); sun.position.copy(sunAt); S.add(sun, new THREE.HemisphereLight('#6d8fc4', '#2a1c18', 0.75));
-    const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.glow, color: '#ffe9c0', blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); disc.position.copy(sunAt).multiplyScalar(560); disc.scale.setScalar(190); S.add(disc);
+    const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.glow, color: '#ffe9c0', blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); disc.position.copy(sunAt).multiplyScalar(560); disc.scale.setScalar(190); S.add(disc); this.others = [disc];
     const far = [], bright = [], v = new THREE.Vector3(); for (let i = 0; i < 2200; i++) { v.randomDirection().multiplyScalar(570); const q = Math.random() ** 3; far.push(v.x, v.y, v.z); bright.push(0.25 + q, 0.28 + q, 0.34 + q); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(far, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(bright, 3));
     const stars = new THREE.Points(fg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, toneMapped: false, depthWrite: false })); stars.renderOrder = -4; S.add(stars);
     // Worlds far away: they show the pilot that the ship really turned.
-    for (const [skin, x, y, z, s] of [['gas', 0.5, 0.2, -0.85, 95], ['sea', -0.8, 0.24, 0.6, 60], ['earth', 0.9, 0.3, 0.45, 38]]) { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', { map: view.skins[skin], roughness: 1, metalness: 0 })); o.position.set(x, y, z).normalize().multiplyScalar(520); o.scale.setScalar(s); o.rotation.z = 0.35; o.renderOrder = -4; S.add(o); }
+    for (const [skin, x, y, z, s] of [['gas', 0.5, 0.2, -0.85, 95], ['sea', -0.8, 0.24, 0.6, 60], ['earth', 0.9, 0.3, 0.45, 38]]) { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', { map: view.skins[skin], roughness: 1, metalness: 0 })); o.position.set(x, y, z).normalize().multiplyScalar(520); o.scale.setScalar(s); o.rotation.z = 0.35; o.renderOrder = -4; S.add(o); this.others.push(o); }
+    // Where a flight of the campaign goes to: a world, or one of the sights of the campaign. Drawn behind everything that flies.
+    const flat = { depthTest: false, depthWrite: false }, sight = view.wonderMat.clone(); Object.assign(sight, flat, { transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.sight = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), sight); this.world = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', { ...flat, roughness: 1, metalness: 0, emissive: '#ffffff', emissiveIntensity: 0.3 })); this.skins = view.skins;
+    for (const o of [this.sight, this.world]) { o.renderOrder = -2; o.visible = false; o.frustumCulled = false; S.add(o); } this.dress();
 
     // the last shape is for the giants
     this.stones = [stone(2, 0), stone(2, 1), stone(2, 2), stone(3, 3)].map(g => { const m = new THREE.InstancedMesh(g, mat('#ffffff', { roughness: 0.95, metalness: 0, flatShading: true }), MOST); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); S.add(m); return m; });
@@ -55,6 +60,12 @@ export class Sky {
     this.metal = mat('#4b463d'); this.trim = mat('#2d2a25'); this.hull = mat('#e8643c', { roughness: 0.5, flatShading: true });
     this.gold = mat('#ffc21a', { roughness: 0.32, metalness: 0, emissive: '#ffb000', emissiveIntensity: 0.22 }); this.rubber = mat('#15161a', { roughness: 0.85, metalness: 0 }); this.steel = mat('#a8a295', { roughness: 0.35, metalness: 0.55 }); this.hand = { x: 0, y: 0 }; this.lean = { x: 0, y: 0 }; this.dials = {};
     this.shake = 0; this.kick = 0; this.time = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.C = new THREE.Color(); this.axis = new THREE.Vector3();
+  }
+  // trip: a flight of the campaign (see TRIPS in story.js); without one, the usual sky.
+  dress(trip) {
+    const l = this.look = trip?.look || PLAIN, U = this.ground.uniforms, P = this.to = trip ? GOALS[trip.goal] : null; ['low', 'high', 'rim'].forEach((n, i) => U[n].value.set(l.ground[i])); for (const o of this.others) o.visible = !trip;
+    this.sight.visible = !!P?.k; this.world.visible = !!P?.skin; if (P?.skin) { this.world.material.map = this.world.material.emissiveMap = this.skins[P.skin]; this.world.material.needsUpdate = true; }
+    if (P?.k) { const V = this.sight.material.uniforms; V.k.value = P.k; V.moss.value = P.moss || 0; if (P.col) V.col.value.set(P.col); }
   }
   // low: where the console begins, in pixels from the top. The ship flies toward the middle of the window, not of the screen.
   // boxes: where the stick, Boost and the dials are on the screen, so that a finger lands on the thing it sees.
@@ -97,29 +108,30 @@ export class Sky {
   burst(p, color, count, power) { const c = new THREE.Color(color); for (let i = 0; i < count; i++) { const b = this.bits[this.bi = (this.bi + 1) % BITS]; b.p = new THREE.Vector3(p.x, p.y, p.z); b.v = new THREE.Vector3().randomDirection().multiplyScalar(power * (0.3 + Math.random())); b.c = c; b.l = b.m = 0.5 + Math.random() * 0.9; } }
 
   draw(dt, e) {
-    this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over ? 0.15 : 1;
+    this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over && !e.arrived ? 0.15 : 1;
     this.shake = Math.max(0, this.shake - dt * 1.7); const sh = Math.min(1, this.shake) ** 2 * 0.05, j = () => (Math.random() - 0.5) * sh;
-    this.kick += ((e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
+    this.kick += ((e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
     c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
 
     const n = [0, 0, 0, 0];
     for (const q of e.rocks) {
       const m = this.stones[q.look], d = Math.hypot(q.x, q.y, q.z), i = n[q.look]++; this.V.set(q.x, q.y, q.z);
       this.Q.setFromAxisAngle(this.axis.set(...axisOf(q)), angleOf(q, e.t)); this.S.setScalar(q.r * Math.min(1, (FAR - d) / 45 + 0.02));
-      m.setMatrixAt(i, this.M.compose(this.V, this.Q, this.S)); this.C.setHSL(0.06 + q.tone * 0.04, 0.12 + q.tone * 0.16, 0.36 + q.tone * 0.2); m.setColorAt(i, this.C);
+      m.setMatrixAt(i, this.M.compose(this.V, this.Q, this.S)); if (this.look.rock) { const [a, b, l] = this.look.rock; this.C.setHSL(a + q.tone * 0.04, b + q.tone * 0.1, l + q.tone * 0.2); } else this.C.setHSL(0.06 + q.tone * 0.04, 0.12 + q.tone * 0.16, 0.36 + q.tone * 0.2); m.setColorAt(i, this.C);
     }
     this.stones.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
 
     const v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
     this.dust.forEach((p, i) => { p.set(wrap(p.x - f.x * v * dt), wrap(p.y - f.y * v * dt), wrap(p.z - f.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + f.x * len, p.y + f.y * len, p.z + f.z * len); }); A.needsUpdate = true;
 
+    if (e.goal) { const t = e.goal, d = Math.hypot(t.x, t.y, t.z), o = this.sight.visible ? this.sight : this.world; o.position.set(t.x, t.y, t.z).multiplyScalar(500 / d); if (o === this.sight) { o.lookAt(0, 0, 0); o.material.uniforms.t.value = T; } else o.rotation.y += dt * 0.03; o.scale.setScalar(500 * (o === this.sight ? 175 * (this.to.s || 1) : 100) / d); }
     const g = e.ring; this.ring.visible = !!g; if (g) { this.ring.position.set(g.x, g.y, g.z); this.ring.lookAt(g.x + g.nx, g.y + g.ny, g.z + g.nz); this.spokes.rotation.z = T * 0.8; }
     const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= f.x * v * dt * 0.6; b.p.y -= f.y * v * dt * 0.6; b.p.z -= f.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
 
     this.ground.uniforms.at.value.x += f.x * v * dt * 4e-6; this.ground.uniforms.at.value.y += f.z * v * dt * 4e-6; this.controls(dt, e);
     // The cabin leans a little against the turn, which gives it weight.
     this.shell.rotation.z = -e.roll * 0.02 + j(); this.shell.position.set(-e.turn * 0.05 + j() * 4, -e.nose * 0.05 + j() * 4, 0);
-    this.alarm.intensity = e.over ? 3 : e.warned.length ? 14 * (0.55 + 0.45 * Math.sin(T * 14)) : 0;
+    this.alarm.intensity = e.arrived ? 0 : e.over ? 3 : e.warned.length ? 14 * (0.55 + 0.45 * Math.sin(T * 14)) : 0;
     const r = this.r; r.render(this.scene, c); r.autoClear = false; r.clearDepth(); r.render(this.cabin, this.eye); r.clearDepth(); r.render(this.desk, this.near); r.autoClear = true;
   }
 
@@ -139,18 +151,25 @@ export class Sky {
       const s = this.spot(q); if (s.behind) continue; const d = Math.hypot(q.x, q.y, q.z), r = Math.max(13, Math.min(low * 0.6, q.r / d * unit * 1.25)), l = r * 0.45; g.strokeStyle = RED; g.lineWidth = q.warn < 1.2 ? 5 : 3; g.beginPath();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + a * r, s.y + b * (r - l)); g.lineTo(s.x + a * r, s.y + b * r); g.lineTo(s.x + a * (r - l), s.y + b * r); } g.stroke();
     }
+    // An arrow at the edge for what is out of sight.
+    const m = 30, x0 = m, x1 = w - m, y0 = top + 16, y1 = low - m, seen = s => !s.behind && s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1; g.font = '800 15px Rubik'; g.textAlign = 'center';
+    const arrow = s => { const dx = Math.cos(s.a), dy = Math.sin(s.a), k = Math.min(dx ? ((dx > 0 ? x1 : x0) - cx) / dx : 1e9, dy ? ((dy > 0 ? y1 : y0) - cy) / dy : 1e9), x = cx + dx * k, y = cy + dy * k; g.save(); g.translate(x, y); g.rotate(s.a); g.beginPath(); g.moveTo(17, 0); g.lineTo(-9, -14); g.lineTo(-3, 0); g.lineTo(-9, 14); g.fill(); g.restore(); return [x - dx * 34, y - dy * 26]; };
+    if (e.goal) {   // the white mark of the place to fly to
+      const s = this.spot(e.goal); g.save(); g.fillStyle = g.strokeStyle = CREAM; g.shadowColor = '#000'; g.shadowBlur = 5; const half = g.measureText(this.name).width / 2, inside = x => Math.max(14 + half, Math.min(w - 14 - half, x));
+      if (!s.behind && 105 / Math.hypot(e.goal.x, e.goal.y, e.goal.z) * unit > low * 0.3) { /* so close that nobody can miss it */ } else if (seen(s)) { const r = Math.max(20, 105 / Math.hypot(e.goal.x, e.goal.y, e.goal.z) * unit); g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.45; g.moveTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); g.arc(s.x, s.y, r, a, a + 0.67); } g.stroke(); g.fillText(this.name, inside(s.x), Math.min(y1, s.y + r + 18)); }
+      else { const [x, y] = arrow(s); g.fillText(this.name, inside(x), y + 5); } g.restore();
+    }
     if (e.ring) {
-      const s = this.spot(e.ring), m = 30, x0 = m, x1 = w - m, y0 = top + 16, y1 = low - m; g.fillStyle = BLUE; g.font = '800 15px Rubik'; g.textAlign = 'center'; const far = Math.round(Math.hypot(e.ring.x, e.ring.y, e.ring.z));
-      if (!s.behind && s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1) { const r = RING * 1.35 / far * unit; if (far > 60) g.fillText(far, s.x, Math.min(y1, s.y + r + 18)); }
-      else { const dx = Math.cos(s.a), dy = Math.sin(s.a), k = Math.min(dx ? ((dx > 0 ? x1 : x0) - cx) / dx : 1e9, dy ? ((dy > 0 ? y1 : y0) - cy) / dy : 1e9); g.save(); g.translate(cx + dx * k, cy + dy * k); g.rotate(s.a); g.beginPath(); g.moveTo(17, 0); g.lineTo(-9, -14); g.lineTo(-3, 0); g.lineTo(-9, 14); g.fill(); g.restore(); }
+      const s = this.spot(e.ring); g.fillStyle = BLUE; const far = Math.round(Math.hypot(e.ring.x, e.ring.y, e.ring.z));
+      if (!seen(s)) arrow(s); else { const r = RING * 1.35 / far * unit; if (far > 60) g.fillText(far, s.x, Math.min(y1, s.y + r + 18)); }
     }
   }
 }
 
 // ---- instruments, drawn on small round canvases ----
-export function horizon(g, s, e) {
+export function horizon(g, s, e, ground = PLAIN.dial) {
   const c = s / 2, pitch = Math.asin(Math.max(-1, Math.min(1, e.f.y))), roll = Math.atan2(e.r.y, e.u.y) + e.roll; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip(); g.translate(c, c); g.rotate(roll); const k = s * 0.75, y = pitch * k;
-  g.fillStyle = '#17264d'; g.fillRect(-s, -s * 2 + y, s * 2, s * 2); g.fillStyle = '#3f9a68'; g.fillRect(-s, y, s * 2, s * 2); g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.moveTo(-s, y); g.lineTo(s, y);
+  g.fillStyle = '#17264d'; g.fillRect(-s, -s * 2 + y, s * 2, s * 2); g.fillStyle = ground; g.fillRect(-s, y, s * 2, s * 2); g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.moveTo(-s, y); g.lineTo(s, y);
   for (let i = -4; i <= 4; i++) if (i) { const l = s * (i % 2 ? 0.09 : 0.17); g.moveTo(-l, y - i * 0.2 * k); g.lineTo(l, y - i * 0.2 * k); } g.stroke(); g.restore();
   g.strokeStyle = '#ffc21a'; g.lineWidth = s * 0.045; g.lineCap = 'round'; g.beginPath(); g.moveTo(s * 0.2, c); g.lineTo(s * 0.38, c); g.lineTo(c, s * 0.59); g.lineTo(s * 0.62, c); g.lineTo(s * 0.8, c); g.stroke();
 }
@@ -159,6 +178,7 @@ export function radar(g, s, e) {
   g.strokeStyle = '#2c6b48'; g.lineWidth = s * 0.012; g.beginPath(); for (const q of [0.5, 0.96]) { g.moveTo(c + c * q, c); g.arc(c, c, c * q, 0, 7); } g.moveTo(c, c); g.lineTo(c - s * 0.32, 0); g.moveTo(c, c); g.lineTo(c + s * 0.32, 0); g.stroke();
   const at = p => [c + (p.x * r.x + p.y * r.y + p.z * r.z) / R * c, c - (p.x * f.x + p.y * f.y + p.z * f.z) / R * c];
   for (const q of e.rocks) { if (Math.abs(q.x * u.x + q.y * u.y + q.z * u.z) > 45 + q.r || Math.hypot(q.x, q.y, q.z) > R) continue; const [x, y] = at(q); g.fillStyle = q.warn ? RED : '#6fd39a'; g.beginPath(); g.arc(x, y, Math.max(s * (q.warn ? 0.035 : 0.015), q.r / R * c), 0, 7); g.fill(); }
+  if (e.goal) { const [x, y] = at(e.goal), a = Math.atan2(y - c, x - c); g.fillStyle = CREAM; g.beginPath(); g.arc(c + Math.cos(a) * c * 0.88, c + Math.sin(a) * c * 0.88, s * 0.045, 0, 7); g.fill(); }
   if (e.ring) { let [x, y] = at(e.ring); const d = Math.hypot(x - c, y - c), m = c * 0.86; if (d > m) { x = c + (x - c) / d * m; y = c + (y - c) / d * m; } g.strokeStyle = BLUE; g.lineWidth = s * 0.035; g.beginPath(); g.arc(x, y, s * 0.045, 0, 7); g.stroke(); }
   g.fillStyle = '#ffc21a'; g.beginPath(); g.moveTo(c, c - s * 0.07); g.lineTo(c + s * 0.05, c + s * 0.05); g.lineTo(c - s * 0.05, c + s * 0.05); g.fill(); g.restore();
 }

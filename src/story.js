@@ -56,7 +56,7 @@ export const CHOICE = { name: 'One tank', place: 'hole',
   ask: 'What do you do?' };
 export const ENDS = {
   home: { pick: 'Fly home', hint: 'Bring the song yourself', name: 'The last light', place: 'sun', kit: ALL, from: 20, goal: 26, breaks: true, help: true,
-    before: [['Knock', 'Go. Small one waits for you. Go, go, go.'], ['', 'The Sun is a dull red coal, wrapped in moss. You turn the ship and open the song.']],
+    before: [['', 'The Sun is a dull red coal, wrapped in moss. You turn the ship and open the song.']],
     beats: [[3, 'Tobi', 'Playing the first colors.'], [9, 'Tobi', 'The moss is fighting back!', 'dark'], [16, 'Tobi', 'It is letting go. Keep playing!', 'shake'], [22, 'Maya', 'Is that you up there? I can see you!']],
     bright: 'dawn',
     after: [['', 'The moss slides off like snow from a roof. The Sun is so bright that you have to look away.'],
@@ -71,5 +71,27 @@ export const ENDS = {
       ['', 'Knock will need help with its own sun. It is a long way. You find that you do not mind.'],
       ['Maya', 'Your probe came down in our field. The Sun is back! We planted corn. I read your letter to everyone. Look up tonight, I am waving.'],
       ['', 'Three knocks on the hull. You knock back, three times.']] },
+};
+// The flights by hand from place to place (rules in flight.js), by the chapter they lead to. after: once its pages were told, not before them.
+// beats: [part of the way, who, text]. goal: what is ahead. look: colors of the planet below (low land, high land, edge of the air), of its half of the dial, and of the rocks (hue, saturation, light).
+export const TRIPS = {
+  2: { name: 'Rings of ice', to: 'The door', goal: 'door', look: { ground: ['#4a3517', '#8a6a35', '#d9b877'], dial: '#b98f4c', rock: [0.1, 0.03, 0.6] }, fly: { n: 80, speed: 52, aim: 6.5, drift: 3, far: 2300 },
+    pages: [['', 'The next memory is Saturn. Its rings are ice and stone, and the way to the door goes right through them.'], ['Tobi', 'I can steer around most of it. Most of it. Take the stick, please.']],
+    beats: [[0.3, 'Tobi', 'That one was as big as a house. I measured.'], [0.6, 'You', 'Is there a quieter road?'], [0.82, 'Tobi', 'There it is. A hole with nothing around it.']] },
+  3: { name: 'The broken moon', to: 'The sea world', goal: 'sea', from: 'door', fly: { n: 90, speed: 54, aim: 6, drift: 4, far: 2500 },
+    pages: [['', 'On this side of the door, something broke a moon into a million pieces. They are still flying.'], ['Tobi', 'The sea world is behind them. I would go around, but we have no fuel for around.']],
+    beats: [[0.3, 'Tobi', 'Do not count them. I did. It does not help.'], [0.55, 'You', 'What breaks a moon?'], [0.75, 'Tobi', 'Something very heavy. Let us not meet it.']] },
+  4: { name: 'Coal belt', to: 'Lantern', goal: 'lantern', from: 'sea', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#7468ad', rock: [0.07, 0.1, 0.2] }, fly: { n: 100, speed: 55, aim: 5.6, drift: 5, far: 2600 },
+    pages: [['', 'Between the sea world and Lantern lies a belt of old stones. Nobody ever flew through it.'], ['Tobi', 'The map shows a way. The map is also very old.']],
+    beats: [[0.3, 'You', 'Talk to me, Tobi.'], [0.5, 'Tobi', 'Fine. What do you call a stone that hits the ship? My fault.'], [0.78, 'Tobi', 'Do you see that light? That is Lantern.']] },
+  6: { name: 'Falling', to: 'The dark star', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 110, speed: 58, aim: 5.2, drift: 6, far: 2700 },
+    pages: [['', 'Two ships leave Lantern, side by side. The closer you come, the faster the stones fly. Something pulls them.'], ['Knock', 'I fly behind. You make hole in stones. Good plan.']],
+    beats: [[0.3, 'Knock', 'Big stone! Big stone! Ah. You saw.'], [0.55, 'You', 'Still there, Knock?'], [0.72, 'Knock', 'Always there.']] },
+  home: { name: 'Almost home', to: 'The Sun', goal: 'sun', from: 'hole', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.06, 0.16, 0.38] }, fly: { n: 115, speed: 60, aim: 5, drift: 6, far: 2800 },
+    pages: [['Knock', 'Go. Small one waits for you. Go, go, go.'], ['', 'The ship falls home. Below you lies the Earth, white with snow. Only stones are left between you and the Sun.'], ['Tobi', 'The song is safe. Please keep it that way.']],
+    beats: [[0.3, 'Tobi', 'It used to be blue down there.'], [0.55, 'You', 'I know. Keep flying.'], [0.75, 'Tobi', 'There is the Sun. It looks tired.']] },
+  friend: { name: 'Against the stream', to: 'Knock', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 115, speed: 60, aim: 5, drift: 7, far: 2800 },
+    pages: [['Tobi', 'Everything here falls toward the dark star. Pieces of its ship are falling too. Stay out of their way.']],
+    beats: [[0.3, 'You', 'Knock! Can you hear me?'], [0.55, 'Tobi', 'Three knocks. Very quiet. Straight ahead.'], [0.78, 'You', 'Hold on!']] },
 };
 export const fill = (s, y) => s.replace(/\{(\w+)\}/g, (_, k) => ({ y4: y.y4, y7: y.y7, age4: 13 + y.y4, age7: 13 + y.y4 + y.y7 })[k]);

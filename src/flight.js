@@ -5,7 +5,7 @@ export const FLIGHTS = {
   normal: { n: 230, speed: 66, aim: 1.7, drift: 6 },
   hard: { n: 280, speed: 80, aim: 1.05, drift: 10 },
 };
-export const MOST = 340, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45;
+export const MOST = 340, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45, NEAR = 260;
 const TURN = 0.95, NOSE = 0.85, SAFE = 2, SECTOR = 20, WARN = 2.1;
 const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k)), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const spin = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); for (const i of ['x', 'y', 'z']) { const p = a[i], q = b[i]; a[i] = p * c + q * s; b[i] = q * c - p * s; } };   // a turns toward b
@@ -18,10 +18,12 @@ export function reach(q, t) {   // the surface on the side that faces the ship
 }
 
 export class Flight {
-  // event: hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
+  // level: a name, or numbers of its own. With far among them the flight has a goal that far away, and ends when the ship is NEAR it.
+  // event: arrived, hit, smash (a rock broken by the shield), dead, ring (true when it gave a life back), close, sector
   constructor(level, event = () => {}, rnd = Math.random) {
-    Object.assign(this, { set: FLIGHTS[level], event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false });
+    Object.assign(this, { set: FLIGHTS[level] || level, event, rnd, t: 0, roll: 0, turn: 0, nose: 0, lives: HULL, score: 0, rings: 0, close: 0, sector: 1, safe: 2.5, over: false, aimIn: 2, ring: null, ringIn: 3, warned: [], turnNo: 0, flipped: false, arrived: false, goal: null });
     this.r = { x: 1, y: 0, z: 0 }; this.u = { x: 0, y: 1, z: 0 }; this.f = { x: 0, y: 0, z: -1 };
+    const { far } = this.set; if (far) this.goal = { x: far * 0.22, y: far * 0.08, z: -far * 0.972, far };   // a little to the side: it has to be steered to
     this.stick = { x: 0, y: 0, boost: false };      // x: right, y: nose up, both from -1 to 1
     this.speed = this.set.speed; this.rocks = []; while (this.rocks.length < this.set.n) this.rocks.push(this.scatter({}));
   }
@@ -68,6 +70,7 @@ export class Flight {
     const v = this.speed, mx = f.x * v, my = f.y * v, mz = f.z * v; this.score += v * dt * (k.boost ? 1.5 : 1);
     if ((this.aimIn -= dt) <= 0) { this.aim(); this.aimIn = Math.max(0.55, s.aim * 0.92 ** (sector - 1)) * (0.6 + this.rnd() * 0.8); }
     this.bounce();
+    const to = this.goal; if (to) { to.x -= mx * dt; to.y -= my * dt; to.z -= mz * dt; if (Math.hypot(to.x, to.y, to.z) < NEAR) { this.over = this.arrived = true; this.warned.length = 0; this.event('arrived'); return; } }
 
     this.warned.length = 0;
     for (const q of this.rocks) {
@@ -90,6 +93,9 @@ export class Flight {
     if (was > 0 !== side() > 0 && l < RING) { this.ring = null; this.ringIn = 2.5; const back = this.lives < HULL; if (back) this.lives++; this.rings++; this.score += 500; this.event('ring', back); }
     else if (l > 420) { this.ring = null; this.ringIn = 1.5; }
   }
+  // The way still to go, and the part of it that is done.
+  left() { const g = this.goal; return Math.max(0, Math.hypot(g.x, g.y, g.z) - NEAR); }
+  done() { return 1 - this.left() / (this.goal.far - NEAR); }
   // Keeps the three directions square to each other after many small turns.
   trim() {
     const { f, r, u } = this, unit = a => { const l = Math.hypot(a.x, a.y, a.z); a.x /= l; a.y /= l; a.z /= l; }; unit(f); const d = dot(r, f); for (const i of ['x', 'y', 'z']) r[i] -= f[i] * d; unit(r);
@@ -100,9 +106,9 @@ export class Flight {
 // From how far the joystick is pushed (0 to 1 each way) to the steering: nothing right at the middle, gentle near it, everything at the edge of the circle.
 export function push(x, y) { const m = Math.hypot(x, y), v = Math.min(1, Math.max(0, m - 0.08) / 0.87) ** 1.25; return v ? { x: x / m * v, y: y / m * v } : { x: 0, y: 0 }; }
 
-// A simple pilot for the tests: turns away from the nearest danger, otherwise toward the ring.
+// A simple pilot for the tests: turns away from the nearest danger, otherwise toward the ring or the goal.
 export function autopilot(e, rings = true) {
-  const w = [...e.warned].sort((x, y) => x.warn - y.warn)[0], one = v => Math.max(-1, Math.min(1, v)); let x = 0, y = 0;
-  if (w) { x = -dot(w, e.r) || 1; y = -dot(w, e.u); const m = Math.hypot(x, y); x /= m; y /= m; } else if (rings && e.ring) { const far = Math.max(1, dot(e.ring, e.f)); x = one(dot(e.ring, e.r) / far * 4); y = one(dot(e.ring, e.u) / far * 4); }
+  const w = [...e.warned].sort((x, y) => x.warn - y.warn)[0], one = v => Math.max(-1, Math.min(1, v)); let x = 0, y = 0; const to = (rings && e.ring) || e.goal;
+  if (w) { x = -dot(w, e.r) || 1; y = -dot(w, e.u); const m = Math.hypot(x, y); x /= m; y /= m; } else if (to) { const far = Math.max(1, dot(to, e.f)); x = one(dot(to, e.r) / far * 4); y = one(dot(to, e.u) / far * 4); }
   e.stick.x = x; e.stick.y = y;
 }

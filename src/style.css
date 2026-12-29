@@ -41,7 +41,7 @@ form{display:flex;gap:8px}form button{flex:none;min-width:92px}
 /* the campaign: told over the console, with the window free */
 #tale{margin:auto auto 0;bottom:12px;width:min(520px,100vw - 20px);max-height:calc(100dvh - var(--sill) - 4px);background:#16171cf7;gap:12px}
 #tale h1{font-size:clamp(46px,12vmin,72px)}#talebody{min-height:7.2em;font-size:19px;line-height:1.45}#talewho{color:var(--gold);font-weight:800}#talewho[data-who=Knock]{color:#7fe0c8}#talewho[data-who=Maya]{color:#ffb39e}#taletext{animation:page .5s ease-out}
-#talepick{display:grid;gap:10px}#talepick:empty{display:none}
+#talepick{display:grid;gap:10px}#tale:has(.option){max-height:calc(100dvh - 24px)}#talepick:empty{display:none}
 #say{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:min(560px,100vw - 24px);top:calc(var(--cards,62px) + 8px);padding:5px 12px;border-radius:8px;background:#0b0d14c9;font-size:16px;line-height:1.3;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,top .2s}#say.show{opacity:1}#say b{color:var(--gold);margin-right:7px}
 [data-screen=play][data-story] #stop{display:block}[data-story] .bonus .sign::before{background:#04202e;clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%)}
 /* the asteroid flight */

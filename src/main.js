@@ -1,4 +1,4 @@
-import { CHAPTERS, CHOICE, ENDS, fill } from './story.js';
+import { CHAPTERS, CHOICE, ENDS, TRIPS, fill } from './story.js';
 import { Engine, Practice, Story, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
 import { Flight, HULL, push } from './flight.js';
@@ -347,14 +347,16 @@ const FLYKEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDo
 const points = n => Math.floor(n).toLocaleString('en-US');
 const askFlight = () => ask('Asteroid flight', 'Fly by hand and do not hit the rocks.', 'flight', [
   ['easy', bars(1), 'Easy', 'Slow, with room to turn', takeOff], ['normal', bars(2), 'Normal', 'More rocks, and they move', takeOff], ['hard', bars(3), 'Hard', 'Fast, and rocks everywhere', takeOff]]);
-function takeOff(l) {
-  closeHall(); wake(); endFlight(); flown = l; sky ||= new Sky(view); sky.shake = sky.kick = 0; sky.bits.forEach(b => b.l = 0); body.classList.remove('dead'); $('cracks').replaceChildren(); $('note').className = '';
-  const q = flying = { e: null, best: +store.get('Fly' + l) || 0, beep: 0, back: 0 }; q.e = new Flight(l, flightEvent);
+// trip: a flight of the campaign, { t, set, won, lost }, with a place to reach in place of points.
+function takeOff(l, trip) {
+  closeHall(); wake(); endFlight(); if (trip) view.setRivals([]); else flown = l; sky ||= new Sky(view); sky.dress(trip?.t); sky.name = trip?.t.to; sky.shake = sky.kick = 0; sky.bits.forEach(b => b.l = 0); body.classList.remove('dead'); $('cracks').replaceChildren(); $('note').className = '';
+  const q = flying = { e: null, best: trip ? 0 : +store.get('Fly' + l) || 0, beep: 0, trip, beat: 0, quiet: 0 }; q.e = new Flight(trip ? trip.set : l, flightEvent);
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
-  const n = +store.get('Cabins') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Cabins', n + 1);
-  const coarse = matchMedia('(pointer:coarse)').matches, ring = () => { if (n < 3) hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'); };
-  setTimeout(() => { if (n < 3) hint(coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.', () => hint('The green planet is always below you. If it is overhead, you are upside down.', ring)); }, 100);
+  const n = +store.get('Cabins') || 0, s = $('say'), coarse = matchMedia('(pointer:coarse)').matches; store.set('Cabins', n + 1);
+  const hints = [n < 3 && (coarse ? 'Move the yellow stick with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow stick. Space is boost.'), trip && `Fly to the white mark: ${trip.t.to}.`,
+    n < 3 && 'The planet is always below you. If it is overhead, you are upside down.', n < 3 && (trip ? 'A blue ring repairs the ship. Skipping it is free.' : 'Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.')].filter(Boolean);
+  const hint = () => { if (flying !== q || q.e.over) return; const text = hints.shift(); if (!text) { s.className = ''; return; } s.textContent = text; s.className = 'show'; q.quiet = performance.now() + 5200; clearTimeout(sayEnd); sayEnd = setTimeout(hint, trip ? 4200 : 5000); }; if (hints.length) q.quiet = Infinity; setTimeout(hint, 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
 function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); letGo(); flying = null; engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
@@ -364,16 +366,18 @@ function flightEvent(type, x) {
   const { e } = flying;
   if (type === 'hit') { paintHull(); $('hull').children[e.lives].classList.add('now'); sky.shake = 1.6; sky.burst(x, '#ffb060', 70, 22); sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4); if (e.lives) note(e.lives === 1 ? 'Last life' : e.lives + ' lives left', 'bad'); }
   if (type === 'smash') { sky.shake = Math.max(sky.shake, 0.5); sky.burst(x, '#cdbfa6', 30, 20); sfx.clunk(); buzz(20); }
-  if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(BONUS, 0.25); note(x ? 'A life back' : '+500', 'good'); }
-  if (type === 'close') { sfx.whoosh(); buzz(12); note('Close! +100', 'good'); }
-  if (type === 'sector') { sfx.round(); note('Sector ' + x, 'good'); }
+  if (type === 'ring') { paintHull(); sfx.gold(); buzz(25); flash(BONUS, 0.25); note(x ? 'A life back' : flying.trip ? 'Good flying' : '+500', 'good'); }
+  if (type === 'close') { sfx.whoosh(); buzz(12); note(flying.trip ? 'Close!' : 'Close! +100', 'good'); }
+  if (type === 'arrived') landed();
+  if (type === 'sector' && !flying.trip) { sfx.round(); note('Sector ' + x, 'good'); }
   if (type === 'dead') crashed();
 }
+function landed() { const q = flying; letGo(); sfx.win(); sfx.whoosh(); buzz([40, 60, 40]); note('You made it', 'good'); engineHum(1); setTimeout(() => { if (flying === q) q.trip.won(); }, 1500); }
 function crashed() {
-  const q = flying, { e } = q, score = Math.floor(e.score), record = score > q.best; if (record) store.set('Fly' + flown, score);
+  const q = flying, { e } = q, score = Math.floor(e.score), record = !q.trip && score > q.best; if (record) store.set('Fly' + flown, score);
   letGo(); sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); crack(0.85); sky.shake = 2.2; engineHum(0); q.lock?.release().catch(() => {}); const name = { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[flown];
   setTimeout(() => {
-    if (flying !== q) return; $('landtitle').textContent = record ? 'New record' : 'Ship lost'; $('landwhy').textContent = `You reached sector ${e.sector} on ${name}.` + (record ? '' : ` Your best is ${points(q.best)}.`);
+    if (flying !== q) return; if (q.trip) return q.trip.lost(); $('landtitle').textContent = record ? 'New record' : 'Ship lost'; $('landwhy').textContent = `You reached sector ${e.sector} on ${name}.` + (record ? '' : ` Your best is ${points(q.best)}.`);
     $('f-score').textContent = points(score); $('f-rings').textContent = e.rings; $('f-close').textContent = e.close; (record ? sfx.win : sfx.lose)(); show('landed');
   }, 1700);
 }
@@ -381,9 +385,10 @@ function flightFrame(dt, now) {
   const { e } = flying, was = e.warned.length; if (document.hidden) dt = 0;
   if (!e.over) { steer(); e.tick(dt); } sky.draw(dt, e); view.pace(dt);
   if (body.dataset.screen !== 'flight') return;
-  sky.glass($('glass').getContext('2d'), e, 56); if (flying.odd = !flying.odd) horizon($('horizon').getContext('2d'), 192, e); else radar($('radar').getContext('2d'), 192, e); { const t = sky.dials[flying.odd ? 'horizon' : 'radar']; if (t) t.needsUpdate = true; }
-  const p = points(e.score), v = String(Math.round(e.speed * 10)), b = !flying.best ? '' : e.score > flying.best ? 'New record' : 'Best ' + points(flying.best); if ($('points').textContent !== p) $('points').textContent = p; if ($('speed').firstChild.textContent !== v) $('speed').firstChild.textContent = v; if ($('topline').textContent !== b) $('topline').textContent = b;
+  sky.glass($('glass').getContext('2d'), e, 56); if (flying.odd = !flying.odd) horizon($('horizon').getContext('2d'), 192, e, sky.look.dial); else radar($('radar').getContext('2d'), 192, e); { const t = sky.dials[flying.odd ? 'horizon' : 'radar']; if (t) t.needsUpdate = true; }
+  const { trip } = flying, p = points(trip ? e.left() : e.score), v = String(Math.round(e.speed * 10)), b = trip ? 'to go' : !flying.best ? '' : e.score > flying.best ? 'New record' : 'Best ' + points(flying.best); if ($('points').textContent !== p) $('points').textContent = p; if ($('speed').firstChild.textContent !== v) $('speed').firstChild.textContent = v; if ($('topline').textContent !== b) $('topline').textContent = b;
   if (e.over) return; engineHum(0.35 + e.speed / 160);
+  if (trip) { const b = trip.t.beats[flying.beat]; if (b && now > flying.quiet && e.done() >= b[0]) { flying.beat++; flying.quiet = now + 4600; say(b[1], b[2]); } }
   if (e.warned.length && (!was || now > flying.beep) && !e.safe) { const s = Math.min(...e.warned.map(q => q.warn)); if (now > flying.beep) { sfx.tick(s < 1.2); flying.beep = now + (s < 1.2 ? 120 : 260); } }
 }
 // Steering: a joystick, a circle to move with the finger or the mouse. Dragging on the window does the same, and a computer also has its keys.
@@ -415,7 +420,7 @@ addEventListener('blur', () => { if (flying) letGo(); }); document.addEventListe
 
 // ---- the campaign ----
 const clearBoard = () => { $('cards').replaceChildren(); cards.clear(); for (const c in view.rings) view.ring(c); };
-// at: the furthest chapter reached (7 = the choice). y4, y7: the years lost at home. ends: endings seen.
+// at: the furthest chapter reached (7 = the choice). trip: the chapter whose flight there is done. y4, y7: the years lost at home. ends: endings seen.
 const saga = { at: 0, y4: 12, y7: 30, ends: [], ...(() => { try { return JSON.parse(store.get('Story')) || {}; } catch { return {}; } })() }, LAST = CHAPTERS.length;
 const keep = () => store.set('Story', JSON.stringify(saga));
 let fails = 0, pageNo = 0, sayEnd = 0;
@@ -423,8 +428,8 @@ const digit = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="
 function campaign() {
   if (!saga.at) return chapter(0);
   ask('The Long Night', saga.ends.length ? 'You have seen ' + (saga.ends.length > 1 ? 'both endings.' : 'one of two endings.') : '', 'saga', [
-    ['go', drawn('play'), 'Go on', `Chapter ${saga.at + 1}: ${(CHAPTERS[saga.at] || CHOICE).name}`, () => chapter(saga.at)],
-    ['list', drawn('learn'), 'Pick a chapter', 'Fly one of them again', () => ask('Chapters', '', 'chapter', [...CHAPTERS, CHOICE].slice(0, saga.at + 1).map((c, i) => [i, digit(i + 1), c.name, '', chapter]))]]);
+    ['go', drawn('play'), 'Go on', `Chapter ${saga.at + 1}: ${(CHAPTERS[saga.at] || CHOICE).name}`, () => chapter(saga.at, saga.trip === saga.at)],
+    ['list', drawn('learn'), 'Pick a chapter', 'Fly one of them again', () => ask('Chapters', '', 'chapter', [...CHAPTERS, CHOICE].slice(0, saga.at + 1).map((c, i) => [i, digit(i + 1), c.name, '', () => chapter(i)]))]]);
 }
 function say(who, text) { const s = $('say'); s.replaceChildren(el('b', '', who), text); s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => s.className = '', 4200); sfx.say(who); }
 // Pages of the story, one at a time. then: what the last button does. pick: big choices in place of that button.
@@ -440,10 +445,20 @@ function tale({ head, name, place, pages, last, then, skip, onskip, late, pick }
   $('taleskip').onclick = () => { if (onskip) onskip(); else { i = pages.length - 1; paint(); } };
   paint(); show('tale');
 }
-function chapter(i) {
-  fails = 0; const c = CHAPTERS[i], head = `Chapter ${i + 1} of ${LAST + 1}`;
-  if (c) return tale({ head, name: c.name, place: c.place, pages: c.before, last: 'Fly', skip: 'Skip', onskip: () => fly(c, i), then: () => fly(c, i) });
-  tale({ head, name: CHOICE.name, place: CHOICE.place, pages: [...CHOICE.before, ['', CHOICE.ask]], skip: 'Skip', pick: Object.entries(ENDS).map(([key, e]) => [drawn(key), e.pick, e.hint, () => { sfx.gold(); tale({ head, name: e.name, place: e.place, pages: e.before, last: 'Fly', then: () => fly(e, key) }); }]) });
+function chapter(i, there) {
+  const c = CHAPTERS[i], head = `Chapter ${i + 1} of ${LAST + 1}`; if (c) return leg(c, i, head, there);
+  tale({ head, name: CHOICE.name, place: CHOICE.place, pages: [...CHOICE.before, ['', CHOICE.ask]], skip: 'Skip', pick: Object.entries(ENDS).map(([key, e]) => [drawn(key), e.pick, e.hint, () => { sfx.gold(); leg(e, key, head); }]) });
+}
+// One part of the story: its pages, the flight by hand to the place (if there is one and it was not flown yet), and then the tasks there.
+function leg(c, at, head, there) {
+  fails = 0; const t = there ? null : TRIPS[at], tasks = () => fly(c, at), sail = then => voyage(t, () => { if (at in CHAPTERS) { saga.trip = at; keep(); } then(); });
+  const pages = (name, place, pages, then) => tale({ head, name, place, pages, last: 'Fly', then, skip: pages.length > 1 ? 'Skip' : '', onskip: then }), tell = () => pages(c.name, c.place, t?.after ? [...c.before, ...t.pages] : c.before, t?.after ? () => sail(tasks) : tasks);
+  if (t && !t.after) pages(t.name, t.from, t.pages, () => sail(tell)); else tell();
+}
+// After every crash the stones are fewer and calmer and the way is shorter, and after the second one the flight can be skipped.
+function voyage(t, then, tries = 0) {
+  const k = 0.72 ** tries, f = t.fly; takeOff(null, { t, set: { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.85 ** tries }, won: then, lost: () => tale({
+    head: 'The ship went dark', name: t.name, place: t.from, pages: [['Tobi', 'The stones won this time. I patched the ship, and I know a calmer way. Once more?']], last: 'Try again', then: () => voyage(t, then, tries + 1), skip: tries ? 'Skip this flight' : 'Main menu', onskip: tries ? then : () => show('menu') }) });
 }
 function fly(c, at) { wake(); begin([], { story: c, at, ease: 1 + Math.min(1.2, fails * 0.3) }); }
 function arrived() {
