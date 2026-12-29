@@ -97,14 +97,8 @@ export class Flight {
   }
 }
 
-// The way the phone is held, from its tilt sensor, as two angles: x grows when the right edge goes down, y when the top edge comes up.
-// turned: how far the screen itself is rotated (0, 90, 180, 270).
-export function held(beta, gamma, turned = 0) {
-  const R = Math.PI / 180, b = beta * R, g = gamma * R, a = turned * R, x = -Math.cos(b) * Math.sin(g), y = Math.sin(b), z = Math.cos(b) * Math.cos(g), sx = x * Math.cos(a) - y * Math.sin(a), sy = x * Math.sin(a) + y * Math.cos(a);
-  return { x: Math.asin(Math.max(-1, Math.min(1, -sx))) / R, y: Math.atan2(sy, z) / R };
-}
-// From the angle away from the rest position to the stick: nothing in the first 2 degrees, all of it at 20.
-export const tilt = d => { d = ((d + 540) % 360) - 180; const v = Math.min(1, Math.max(0, Math.abs(d) - 2) / 18); return Math.sign(d) * v ** 1.25; };
+// From how far the joystick is pushed (0 to 1 each way) to the steering: nothing right at the middle, gentle near it, everything at the edge of the circle.
+export function push(x, y) { const m = Math.hypot(x, y), v = Math.min(1, Math.max(0, m - 0.08) / 0.87) ** 1.25; return v ? { x: x / m * v, y: y / m * v } : { x: 0, y: 0 }; }
 
 // A simple pilot for the tests: turns away from the nearest danger, otherwise toward the ring.
 export function autopilot(e, rings = true) {

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert';
-import * as THREE from 'three'; import { Flight, FLIGHTS, FAR, HULL, SHIP, autopilot, held, tilt, reach, axisOf, angleOf } from '../src/flight.js'; import { stone } from '../src/sky.js';
+import * as THREE from 'three'; import { Flight, FLIGHTS, FAR, HULL, SHIP, autopilot, push, reach, axisOf, angleOf } from '../src/flight.js'; import { stone } from '../src/sky.js';
 const seeded = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const fly = (level, seed, hands, most = 120) => { const log = [], e = new Flight(level, (t, x) => log.push([t, x]), seeded(seed)); while (!e.over && e.t < most) { hands?.(e); e.step(1 / 60); } return { e, log }; };
 const middle = l => l.sort((a, b) => a - b)[l.length >> 1];
@@ -10,11 +10,8 @@ test('the ship turns where the stick points', () => {
   assert(run({ x: 1 }).f.x > 0.1); assert(run({ x: 1 }).roll < -0.2); assert(run({ x: -1 }).f.x < -0.1); assert(run({ y: 1 }).f.y > 0.1); assert(run({ y: -1 }).f.y < -0.1); assert(run({ x: 0.3 }).f.x < run({ x: 1 }).f.x / 2); assert(run({ boost: true }).speed > FLIGHTS.normal.speed * 1.2);
 });
 test('it can loop all the way round, and levels its wings afterward', () => { const e = empty(); let back = false, home = false; e.stick.y = 1; for (let i = 0; i < 76; i++) { e.tick(0.1); if (e.f.z > 0.9) back = true; if (back && e.f.z < -0.9) home = true; } assert(back && home); e.stick.x = 1; e.tick(0.25); e.stick.x = e.stick.y = 0; for (let i = 0; i < 100; i++) e.tick(0.1); assert(Math.abs(e.r.y) < 0.05 && e.u.y > 0); for (const [a, b] of [[e.f, e.r], [e.f, e.u], [e.r, e.u]]) assert(Math.abs(a.x * b.x + a.y * b.y + a.z * b.z) < 1e-6); });
-test('tilting the phone steers the same way however it is held', () => {
-  for (const b of [10, 45, 80]) { const m = held(b, 0); assert(held(b, 15).x > m.x + 2, 'right edge down at ' + b); assert(held(b, -15).x < m.x - 2); assert(held(b + 12, 0).y - m.y > 11, 'top edge up'); }
-  // Sideways, the left edge of the phone is below (90) or above (270): the same movement of the picture gives the same answer.
-  assert(held(0, -45, 90).y > held(0, -30, 90).y); assert(held(20, -40, 90).x > held(0, -40, 90).x); assert(held(0, 45, 270).y > held(0, 30, 270).y); assert(held(-20, 40, 270).x > held(0, 40, 270).x);
-  assert.equal(tilt(1.5), 0); assert.equal(tilt(30), 1); assert.equal(tilt(-30), -1); assert(tilt(8) > 0.1 && tilt(8) < 0.4); assert.equal(Math.sign(tilt(355)), -1);
+test('the joystick is quiet at the middle, gentle near it and full at the edge', () => {
+  assert.deepEqual(push(0, 0), { x: 0, y: 0 }); assert.deepEqual(push(0.05, 0.05), { x: 0, y: 0 }); assert(push(0.5, 0).x > 0.3 && push(0.5, 0).x < 0.5); assert.equal(push(1, 0).x, 1); assert.equal(push(0, -1).y, -1); const d = push(0.6, 0.8); assert(Math.abs(d.x - 0.6) < 1e-9 && Math.abs(d.y - 0.8) < 1e-9);
 });
 test('a rock is hit where it is drawn', () => { const e = new Flight('hard', () => {}, seeded(3)), v = new THREE.Vector3(); for (const q of e.rocks.slice(0, 60)) { const p = stone(q.big ? 3 : 2, q.look).attributes.position, Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axisOf(q)), angleOf(q, 7)); for (let i = 0; i < p.count; i += 97) { v.fromBufferAttribute(p, i).multiplyScalar(q.r); const far = v.length(); v.applyQuaternion(Q).normalize().multiplyScalar(-90); assert(Math.abs(reach({ ...q, x: v.x, y: v.y, z: v.z }, 7) - far) < 1e-3 * q.r); } } });
 test('a rock costs one life, then a short safe time; the third ends the flight', () => {

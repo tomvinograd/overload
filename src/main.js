@@ -1,7 +1,7 @@
 import { CHAPTERS, CHOICE, ENDS, fill } from './story.js';
 import { Engine, Practice, Story, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
-import { Flight, HULL, held, tilt } from './flight.js';
+import { Flight, HULL, push } from './flight.js';
 import { Sky, horizon, radar } from './sky.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
@@ -352,14 +352,12 @@ function takeOff(l) {
   const q = flying = { e: null, best: +store.get('Fly' + l) || 0, beep: 0, back: 0 }; q.e = new Flight(l, flightEvent);
   paintHull(); show('flight'); last = performance.now(); engineHum(0.6);
   // The first flights explain themselves; after that the window stays free.
-  const n = +store.get('Flights') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Flights', n + 1);
-const coarse = matchMedia('(pointer:coarse)').matches, ring = () => { if (n < 3) hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'); };
-  feel(); try { screen.orientation?.lock?.(screen.orientation.type).catch(() => {}); } catch { /* only the installed app may hold the screen still */ }
-  // Whether the phone has a tilt sensor shows only when it speaks.
-  setTimeout(() => { if (flying !== q) return; if (!coarse) { if (n < 3) hint('Steer with the arrow keys or W A S D, or drag with the mouse. Space is boost.', ring); } else if (!q.pose) hint('No tilt sensor here. Drag on the window to steer.', ring); else if (n < 3) hint('Tilt the phone to steer. Tap the window to set a new middle.', ring); }, coarse ? 900 : 100);
+  const n = +store.get('Sticks') || 0, s = $('say'), hint = (text, then) => { if (flying !== q || q.e.over) return; s.textContent = text; s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => { s.className = ''; if (flying === q) then?.(); }, 5000); }; store.set('Sticks', n + 1);
+  const coarse = matchMedia('(pointer:coarse)').matches, ring = () => { if (n < 3) hint('Fly through a blue ring: +500, and it repairs the ship. Skipping it is free.'); };
+  setTimeout(() => { if (n < 3) hint(coarse ? 'Move the yellow circle with your finger to steer.' : 'Steer with the arrow keys or W A S D, or drag the yellow circle. Space is boost.', ring); }, 100);
   try { navigator.wakeLock?.request('screen').then(l => { flying === q ? q.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
-function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); letGo(); flying = null; removeEventListener('deviceorientation', tilted); try { screen.orientation?.unlock?.(); } catch { /* not held */ } engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
+function endFlight() { if (!flying) return; flying.lock?.release().catch(() => {}); letGo(); flying = null; engineHum(0); $('say').className = ''; body.classList.remove('dead'); $('cracks').replaceChildren(); view.dirty = 3; }
 function flightSize() { const y = $('dash').offsetHeight ? $('dash').getBoundingClientRect().top : flying.low || innerHeight * 0.65, g = $('glass'), k = Math.min(devicePixelRatio || 1, 1.5); flying.low = y; body.style.setProperty('--sill', y + 'px'); body.style.setProperty('--cards', '56px'); body.style.setProperty('--mid', y * 0.37 + 'px'); g.width = innerWidth * k; g.height = innerHeight * k; g.getContext('2d').setTransform(k, 0, 0, k, 0, 0); for (const n of ['horizon', 'radar']) $(n).width = $(n).height = 192; sky.resize(innerWidth, innerHeight, y); }
 function paintHull() { const n = flying.e.lives; $('hull').replaceChildren(...Array.from({ length: HULL }, (_, i) => el('i', i < n ? '' : 'gone'))); $('hull').setAttribute('aria-label', n + ' lives left'); }
 function flightEvent(type, x) {
@@ -388,29 +386,28 @@ function flightFrame(dt, now) {
   if (e.over) return; engineHum(0.35 + e.speed / 160);
   if (e.warned.length && (!was || now > flying.beep) && !e.safe) { const s = Math.min(...e.warned.map(q => q.warn)); if (now > flying.beep) { sfx.tick(s < 1.2); flying.beep = now + (s < 1.2 ? 120 : 260); } }
 }
-// Steering: by tilting the phone; the way it is held at the start is the middle, and a tap on the window sets a new middle.
-// Without a tilt sensor (or without leave to use it) a finger or the mouse drags on the window, and a computer also has its keys.
-const pose = e => held(e.beta, e.gamma, screen.orientation?.angle ?? (window.orientation || 0));
-function tilted(e) {
-  if (!flying || e.beta === null || e.gamma === null) return; const q = flying, a = screen.orientation?.angle ?? 0; q.pose = pose(e);
-  if (!q.first) q.first = performance.now(); if (q.rest && q.turned !== a) q.rest = null; q.turned = a; if (!q.rest && performance.now() - q.first > 350) q.rest = q.pose;
-}
-function feel() {
-  if (!window.DeviceOrientationEvent) return; const on = () => addEventListener('deviceorientation', tilted);
-  if (DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && flying && on(), () => {}); else on();
-}
+// Steering: a joystick, a circle to move with the finger or the mouse. Dragging on the window does the same, and a computer also has its keys.
+const knob = (x, y) => { const s = $('stick'), r = s.clientWidth * 0.3; s.firstElementChild.style.transform = `translate(${x * r}px,${-y * r}px)`; };
 function steer() {
   const q = flying, k = q.e.stick, d = q.drag; let x = 0, y = 0;
   if (typed.size && !(typed.size === 1 && typed.has('boost'))) { x = typed.has('right') - typed.has('left'); y = typed.has('up') - typed.has('down'); }
-  else if (d) { x = Math.max(-1, Math.min(1, (d.x - d.x0) / 80)); y = Math.max(-1, Math.min(1, (d.y0 - d.y) / 80)); }
-  else if (q.rest) { x = tilt(q.pose.x - q.rest.x); y = tilt(q.pose.y - q.rest.y); }
+  else if (d) { x = (d.x - d.x0) / d.far; y = (d.y0 - d.y) / d.far; }
+  const m = Math.max(1, Math.hypot(x, y)); x /= m; y /= m; knob(x, y); if (d) ({ x, y } = push(x, y));
   k.x = x; k.y = y; const b = typed.has('boost') || q.boost !== undefined; if (b && !k.boost && !q.e.over) { sfx.whoosh(); buzz(12); } k.boost = b; $('boost').classList.toggle('on', b);
 }
-function letGo() { typed.clear(); $('boost').classList.remove('on'); if (flying) { flying.drag = null; flying.boost = undefined; Object.assign(flying.e.stick, { x: 0, y: 0, boost: false }); } }
+function letGo() { typed.clear(); knob(0, 0); $('stick').classList.remove('on'); $('boost').classList.remove('on'); if (flying) { flying.drag = null; flying.boost = undefined; Object.assign(flying.e.stick, { x: 0, y: 0, boost: false }); } }
 $('boost').addEventListener('pointerdown', e => { if (!flying || flying.e.over) return; e.preventDefault(); $('boost').setPointerCapture?.(e.pointerId); flying.boost = e.pointerId; });
-$('glass').addEventListener('pointerdown', e => { if (!flying || flying.e.over) return; if (flying.rest) { flying.rest = flying.pose; sfx.click(); buzz(12); note('Centered', 'good'); return; } if (flying.drag) return; $('glass').setPointerCapture?.(e.pointerId); flying.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; });
-$('glass').addEventListener('pointermove', e => { const d = flying?.drag; if (d?.id === e.pointerId) { d.x = e.clientX; d.y = e.clientY; } });
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) { $('boost').addEventListener(n, e => { if (flying?.boost === e.pointerId) flying.boost = undefined; }); $('glass').addEventListener(n, e => { if (flying?.drag?.id === e.pointerId) flying.drag = null; }); }
+// On the joystick the circle jumps to the finger; on the window the place first touched is the middle.
+for (const n of ['stick', 'glass']) {
+  const at = $(n), up = e => { if (flying?.drag?.id === e.pointerId) { flying.drag = null; $('stick').classList.remove('on'); } };
+  at.addEventListener('pointerdown', e => {
+    if (!flying || flying.e.over || flying.drag) return; e.preventDefault(); at.setPointerCapture?.(e.pointerId); const r = $('stick').getBoundingClientRect(), on = n === 'stick';
+    flying.drag = { id: e.pointerId, x0: on ? r.left + r.width / 2 : e.clientX, y0: on ? r.top + r.height / 2 : e.clientY, x: e.clientX, y: e.clientY, far: r.width * 0.36 }; $('stick').classList.add('on');
+  });
+  at.addEventListener('pointermove', e => { const d = flying?.drag; if (d?.id === e.pointerId) { d.x = e.clientX; d.y = e.clientY; } });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) at.addEventListener(t, up);
+}
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('boost').addEventListener(n, e => { if (flying?.boost === e.pointerId) flying.boost = undefined; });
 $('deck').addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => { if (!flying || body.dataset.screen !== 'flight' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') return show('menu'); const k = FLYKEYS[e.code]; if (!k) return; e.preventDefault(); if (!e.repeat && !flying.e.over) typed.add(k); });
 addEventListener('keyup', e => { const k = FLYKEYS[e.code]; if (flying && k && typed.delete(k)) e.preventDefault(); });

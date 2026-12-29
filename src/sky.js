@@ -89,8 +89,6 @@ export class Sky {
   glass(g, e, top) {
     const { w, h, low } = this, cx = w / 2, cy = low / 2, unit = low / 2 / Math.tan(this.cam.fov * Math.PI / 360) * h / low; g.clearRect(0, 0, w, h); if (e.over) return;
     g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff3d6b0'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); for (const s of [-1, 1]) { g.moveTo(cx + s * 7, cy); g.lineTo(cx + s * 20, cy); } g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 13); g.stroke();
-    // the dot shows how far the ship is being steered, so the middle is easy to find by eye
-    const { x: sx, y: sy } = e.stick; if (sx || sy) { g.fillStyle = '#ffc21a'; g.beginPath(); g.arc(cx + sx * 42, cy - sy * 42, 4.5, 0, 7); g.fill(); }
     if (e.safe) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
     // red corners: this one hits if nothing changes
     for (const q of e.warned) {

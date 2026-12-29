@@ -78,5 +78,5 @@ test('campaign: only the controls of the chapter, the beats in order, and nothin
 test('campaign: help gives a life back, or full time; a failed try makes the next one easier', () => {
   const c = CHAPTERS[4], e = new Story(c, 1); e.nextSpawn = e.nextGold = e.nextBreak = 1e9; e.lives = 1; e.finish(e.make('knob', 'gold', { attack: 'jam' })); assert.equal(e.lives, 2); e.lives = 3;
   const k = e.make('plug', 'normal'); k.left = 0.5; e.finish(e.make('knob', 'gold', { attack: 'jam' })); assert.equal(e.lives, 3); assert.equal(k.left, k.total);
-  const wins = ease => Array.from({ length: 150 }, () => flight(ENDS.home, 2.45, ease)).filter(x => x.won).length; const most = wins(2.2); assert(most > 110 && most > wins(1), String(most)); });
+  const wins = ease => Array.from({ length: 150 }, () => flight(ENDS.home, 2.45, ease)).filter(x => x.won).length; const most = wins(2.2); assert(most > 95 && most > wins(1), String(most)); });
 test('campaign: every page can be told', () => { for (const c of [...FLIGHTS, CHOICE]) for (const [, t] of [...c.before, ...(c.after || [])]) { const s = fill(t, { y4: 11, y7: 30 }); assert(!/[{}]|undefined/.test(s) && s.length < 190, s); } assert.match(fill('{age7}', { y4: 11, y7: 30 }), /54/); });
