@@ -52,6 +52,7 @@
     <div class="gauges"><canvas id="horizon" aria-label="Horizon"></canvas><div id="speed"><b>0</b><span>speed</span></div><canvas id="radar" aria-label="Radar"></canvas></div>
     <button id="boost">Boost</button>
   </div>
+  <div id="duty" hidden><div id="dutycard"><span class="sign"></span><b id="dutyname"></b><span id="dutywant"></span><div class="bar"><i></i></div></div><div id="dutypads"></div></div>
 </section>
 
 <main id="landed" class="sheet">
@@ -72,10 +73,19 @@
 <main id="tale" class="sheet">
   <p id="talehead" class="lead"></p>
   <h1 id="talename"></h1>
+  <div id="talestars" hidden></div>
   <div id="talebody"><b id="talewho"></b><p id="taletext" aria-live="polite"></p></div>
   <div id="talepick"></div>
   <button id="talenext" class="big"></button>
   <button id="taleskip" class="quiet"></button>
+</main>
+
+<main id="talk" class="sheet">
+  <div class="top"><h1>Knock</h1><span id="talkstep"></span></div>
+  <div id="word" class="pads" role="img"></div>
+  <p id="talkask" role="status"></p>
+  <div id="talkpads" class="pads"></div>
+  <button id="talkskip" class="quiet">Skip</button>
 </main>
 
 <main id="report" class="sheet">

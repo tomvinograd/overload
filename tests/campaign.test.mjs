@@ -1,0 +1,24 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { Dock } from '../src/dock.js'; import { Wave } from '../src/wave.js'; import { Duty } from '../src/duty.js'; import { Talk, TALKS, WORDS } from '../src/talk.js'; import { Flight } from '../src/flight.js';
+import { TRIPS, CHAPTERS, ENDS, plot, eased, fill, NEED } from '../src/story.js'; import { docker, runner } from './new-pace.mjs';
+const fly = (e, pilot, most = 150) => { while (!e.over && e.t < most) { pilot?.(e); e.step(1 / 60); } return e; }, D = TRIPS.dock.fly, W = TRIPS.wave.fly;
+test('docking: slow and over the door is in; too fast or beside it is a bump and a life', () => {
+  const at = (v, off) => { const said = [], e = new Dock({ ...D, gust: 0, spin: 0 }, (t, x) => said.push([t, x?.why])), p = e.doorAt(e.angle); e.x = p.x + off; e.y = p.y; e.z = 0.01; e.speed = v; e.step(1 / 60); return [e.lives, said]; };
+  assert.deepEqual(at(3, 0), [3, [['arrived', undefined]]]); assert.deepEqual(at(12, 0), [2, [['hit', 'Too fast']]]); assert.deepEqual(at(3, 5), [2, [['hit', 'Missed the door']]]);
+  const idle = fly(new Dock(D)); assert(idle.over && !idle.arrived, 'doing nothing does not dock'); const n = (h, tries) => Array.from({ length: 60 }, () => fly(new Dock(eased(TRIPS.dock, tries)), docker(...h))).filter(e => e.arrived).length;
+  assert(n([0.1, 0.1, 0.1], 0) > 35); assert(n([0.4, 0.4, 0.3], 0) < 30); assert(n([0.4, 0.4, 0.3], 3) > n([0.4, 0.4, 0.3], 0)); });
+test('the wave: it gets who does not boost, water costs a life, and a good pilot can get away', () => {
+  const said = [], idle = fly(new Wave({ ...W, n: 0 }, (t, x) => said.push(x?.why))); assert(idle.lives === 0 && said.includes('The wave got you'));
+  const w = [], e = new Wave({ ...W, n: 0 }, (t, x) => w.push(x?.why)); e.safe = 0; e.alt = 2.5; e.f = { x: 0, y: -0.2, z: -Math.sqrt(0.96) }; e.step(1 / 60); assert.equal(e.lives, 2); assert.equal(w[0], 'You hit the water'); assert(e.alt >= 3 && e.f.y > 0);
+  let won = 0; for (let i = 0; i < 16; i++) won += fly(new Wave(W), runner(0.1, 0.12)).arrived; assert(won > 8, won); for (const r of new Wave(W).rocks) assert(Math.hypot(r.x, r.y, r.z) < 361); });
+test('tasks in flight: every kind can be done, a wrong color starts again, and time runs out', () => {
+  const said = [], d = new Duty({ every: 3, time: 8 }, t => said.push(t)), seen = new Set(); for (let n = 0; n < 30; n++) { while (!d.task) d.tick(0.05); const k = d.task; seen.add(k.kind); if (k.kind === 'seq') for (const i of k.want) d.press(i); if (k.kind === 'pump') for (let i = 0; i < k.want; i++) d.press(0); if (k.kind === 'flip') for (let i = 0; i < 4; i++) if ((k.now ^ k.want) >> i & 1) d.press(i); assert(!d.task, k.kind); }
+  assert.equal(d.done, 30); assert.equal(seen.size, 3); d.task = { kind: 'seq', want: [0, 1, 2], prog: 0, left: 1, total: 1 }; d.press(0); d.press(3); assert.equal(d.task.prog, 0); assert.equal(said.at(-1), 'wrong'); d.tick(1.1); assert.equal(said.at(-1), 'miss');
+  const f = new Flight(TRIPS.lasthome.fly); f.hurt('Too late'); assert.equal(f.lives, 2); });
+test('talking: each word is its own pattern, taught before it is asked, and shown again after two slips', () => {
+  assert.equal(new Set(Object.values(WORDS).map(String)).size, Object.keys(WORDS).length); const known = new Set(); for (const n of [1, 2, 3]) for (const [kind, w] of TALKS[n]) { assert(WORDS[w], w); if (kind === 'learn') known.add(w); else assert(known.has(w), w); }
+  for (const n of [1, 2, 3]) { let end = 0; const t = new Talk(n, (e, x) => { if (e === 'right') t.go(); if (e === 'end') end++; }); t.start(); for (let i = 0; i < 200 && !end; i++) { if (t.kind === 'say' && !t.tries) { assert(!t.shown); const bad = (WORDS[t.word][0] + 1) % 4; t.press(bad); t.press(bad); assert(t.shown); } if (t.kind === 'ask') { assert.equal(new Set(t.choices).size, 3); assert(t.choices.includes(t.word)); t.pick(t.word); } else for (const c of [...WORDS[t.word]]) t.press(c); } assert.equal(end, 1); } });
+test('the plot: every page can be told in every story, and the third ending asks for all three things', () => {
+  const all = { records: true, fuel: true, sum: NEED }; for (let at = 0; at < 8; at++) for (const end of at < 7 ? [''] : ['', ...Object.keys(ENDS)]) for (const word of ['coming', 'free']) for (const y4 of [8, 24]) for (const more of [{}, all]) { const y = { y4, y7: 30, word, end, ends: [], sum: 0, ...more }, l = plot(at, y); if (at < 7 || end) assert.equal(l.at(-1).do, 'stars');
+    for (const s of l) { if (s.do === 'sail') assert(TRIPS[s.key], s.key); for (const [, t] of s.pages || []) { const x = fill(t, y); assert(x && x.length < 200 && !/[{}]|undefined/.test(x), x); } } }
+  const picks = y => plot(7, { ...all, ...y })[0].picks.length; assert.equal(picks({}), 3); for (const y of [{ records: false }, { fuel: false }, { sum: NEED - 1 }]) assert.equal(picks(y), 2); assert(NEED <= CHAPTERS.length * 2); });

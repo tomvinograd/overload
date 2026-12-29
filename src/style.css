@@ -8,7 +8,7 @@ button{cursor:pointer;touch-action:manipulation}
 h1{font:700 clamp(64px,17vmin,120px)/.8 Karantina,Rubik,sans-serif;text-transform:uppercase;color:var(--paper)}
 
 .sheet{position:fixed;inset:0;margin:auto;width:min(420px,100vw - 24px);height:max-content;max-height:calc(100dvh - 16px);overflow:auto;padding:22px 24px;display:none;flex-direction:column;gap:14px;background:#16171cf2;border-radius:10px;touch-action:pan-y}
-[data-screen=menu] #menu,[data-screen=search] #search,[data-screen=lobby] #lobby,[data-screen=result] #result,[data-screen=choose] #choose,[data-screen=report] #report,[data-screen=tale] #tale,[data-screen=landed] #landed{display:flex}
+[data-screen=menu] #menu,[data-screen=search] #search,[data-screen=lobby] #lobby,[data-screen=result] #result,[data-screen=choose] #choose,[data-screen=report] #report,[data-screen=tale] #tale,[data-screen=talk] #talk,[data-screen=landed] #landed{display:flex}
 [data-rest] #rest{display:flex}[data-rest] #cards,[data-rest] #rivals,[data-rest] #clock,[data-rest] #lives,[data-rest] #mute,[data-rest] #note{visibility:hidden}
 #rest{z-index:4;width:min(460px,100vw - 20px);padding:20px;gap:14px;background:#16171c}
 #rest .top{display:flex;justify-content:space-between;align-items:flex-end}#rest h1{font-size:clamp(56px,16vmin,84px)}#restsec{font:800 34px/1 Rubik;color:#c3bba8;font-variant-numeric:tabular-nums}
@@ -154,3 +154,17 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 }
 @media (hover:hover){.sheet button:hover{background:#42434b}.sheet .big:enabled:hover{background:#ffd152}.sheet .quiet:hover{background:none;color:#fff}}
 @media (prefers-reduced-motion:reduce){.card.late,#fog.on{animation:none}}
+
+/* small tasks while flying by hand: only there while there is one */
+#duty{position:absolute;left:0;right:0;bottom:calc(100dvh - var(--sill) + 6px);margin:auto;width:min(420px,100vw - 20px);pointer-events:auto;touch-action:none;display:grid;gap:8px;animation:pop .16s ease-out}
+#dutycard{position:relative;justify-self:center;display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 14px 10px 8px;border-radius:9px;background:var(--red);color:#fff;font-size:17px;overflow:hidden}#dutycard .sign{position:static;flex:none}#dutycard .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#5a0d04}#dutycard .bar i{display:block;height:100%;background:#fff;transform-origin:left}
+#dutywant{display:flex;gap:5px;font:800 24px/1 Rubik}#dutywant .dot{width:24px;height:24px;font-size:13px;box-shadow:0 0 0 1.5px #fff}
+#dutypads{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}#dutypads button{height:62px;padding:0;font:800 24px/1 Rubik;color:#fff;border:2px solid #0b0c10;touch-action:none}#dutypads .pump{background:var(--gold);color:var(--ink)}#dutypads .flip{background:#34353c}#dutypads .flip.on{background:#fff3d6;color:var(--ink)}#dutypads button:active{transform:scale(.95)}
+/* talking with Knock */
+#talk{margin:auto auto 0;bottom:12px;width:min(520px,100vw - 20px);max-height:calc(100dvh - 24px);background:#16171cf7;gap:12px}#talk h1{font-size:clamp(46px,12vmin,72px);color:#7fe0c8}#talkask{font-size:21px;line-height:1.35;min-height:2.7em}#talkask b{color:var(--gold)}
+.pads{display:flex;gap:12px;justify-content:center}#word{min-height:54px;align-items:center}#word .dot{width:44px;height:44px;font-size:22px;opacity:.3;transition:transform .12s}#word .dot.lit{opacity:1;transform:scale(1.2);box-shadow:0 0 22px currentColor}#word .dot.on{opacity:1}#word .dot.empty{background:none;box-shadow:inset 0 0 0 3px #8f897b;opacity:1}
+#talkpads button{flex:1;height:84px;font-size:30px;font-weight:800;color:#fff;padding:0 4px}#talkpads.words{flex-direction:column}#talkpads.words button{flex:none;height:58px;font-size:22px;color:inherit}
+#talestars{display:flex;gap:10px;color:var(--gold)}#talestars svg{width:58px;height:58px}#talestars .none{color:#4b4c55}
+@media (orientation:landscape) and (max-height:500px){#talk{gap:6px;padding:10px 20px;bottom:6px}#talk h1{font-size:36px}#talkask{min-height:1.4em;font-size:18px}#word{min-height:40px}#word .dot{width:32px;height:32px}#talkpads button{height:56px}#talkpads.words{flex-direction:row}#talkpads.words button{flex:1}#duty{width:min(340px,46vw);margin-right:12px}#dutypads button{height:50px}#talestars svg{width:40px;height:40px}}
+#boost.dry{opacity:.55;font-size:18px}
+#tale:has(#talestars:not([hidden])){max-height:calc(100dvh - 24px)}

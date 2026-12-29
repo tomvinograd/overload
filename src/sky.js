@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
+const BEHIND = 7;     // the other ship is drawn a little farther away, so that the door is in front of the nose when the ships touch
 const RED = '#ff3420', BLUE = '#2fc4ff', DUST = 220, BOX = 110, BITS = 160;
 const mat = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2, ...more });
 export function stone(detail, look) {
@@ -49,6 +50,18 @@ export class Sky {
     const lit = new THREE.MeshBasicMaterial({ color: BLUE, toneMapped: false }), ring = this.ring = new THREE.Group(); ring.add(new THREE.Mesh(new THREE.TorusGeometry(RING, 0.8, 10, 64), lit));
     this.spokes = new THREE.Group(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, o = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 1.2), lit); o.position.set(Math.cos(a) * (RING + 2.4), Math.sin(a) * (RING + 2.4), 0); o.rotation.z = a - Math.PI / 2; this.spokes.add(o); } ring.add(this.spokes); S.add(ring); this.lit = lit;
     this.next = new THREE.Mesh(ring.children[0].geometry, new THREE.MeshBasicMaterial({ color: CREAM, transparent: true, opacity: 0.35, toneMapped: false })); S.add(this.next);   // the ring after this one
+
+    // Knock's ship, seen from its door: it turns, and the door goes round with it.
+    const M = this.mate = new THREE.Group(), teal = mat('#45c4b0', { roughness: 0.45, flatShading: true, emissive: '#1d6a5e', emissiveIntensity: 0.8 }), dark = mat('#2c525a', { emissive: '#14282d', emissiveIntensity: 0.9 }), part = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); M.add(o); return o; };
+    part(new THREE.CylinderGeometry(5.5, 7.5, 16, 9).rotateX(Math.PI / 2), teal, 0, 0, -8); part(new THREE.TorusGeometry(14.5, 1.5, 8, 9), teal, 0, 0, -3); part(new THREE.SphereGeometry(3.4, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffd9a0', toneMapped: false }), 0, 0, -0.5);
+    for (let i = 1; i < 3; i++) { const a = i * 2.094, o = part(new THREE.BoxGeometry(15, 2, 3), dark, Math.cos(a) * 7.5, Math.sin(a) * 7.5, -3); o.rotation.z = a; } part(new THREE.BoxGeometry(8, 2.4, 4), dark, 5, 0, -3);
+    this.hatch = new THREE.Group(); M.add(this.hatch); const door = (g, m, z) => { const o = new THREE.Mesh(g, m); o.position.z = z; this.hatch.add(o); return o; }; door(new THREE.CylinderGeometry(4.6, 4.6, 5, 24).rotateX(Math.PI / 2), dark, -2.8); door(new THREE.CircleGeometry(3.5, 32), new THREE.MeshBasicMaterial({ color: '#0a1418' }), -0.2);
+    this.frame = door(new THREE.TorusGeometry(3.6, 0.42, 10, 40), new THREE.MeshBasicMaterial({ color: CREAM, toneMapped: false }), 0); M.visible = false; S.add(M);
+    // The sea of the wave: water all around, and the wave itself as a wall behind.
+    const wet = { t: { value: 0 }, at: { value: new THREE.Vector2() } }, water = (frag, more) => new THREE.ShaderMaterial({ uniforms: wet, side: THREE.DoubleSide, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;uniform float t;uniform vec2 at;float h(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}void main(){${frag}}`, ...more });
+    this.sea = new THREE.Mesh(new THREE.CircleGeometry(1300, 48), water('vec2 q=vec2(p.x,-p.y)+at;float d=length(p.xy)/1300.,w=n(q*.05+t*.3)*.6+n(q*.16-t*.5)*.4;w=mix(w,.5,smoothstep(.05,.5,d));vec3 c=mix(vec3(.02,.16,.22),vec3(.06,.42,.52),w);c+=smoothstep(.7,.8,w)*.35*(1.-smoothstep(.1,.4,d));c=mix(c,vec3(.5,.72,.76),smoothstep(.25,1.,d)*.8);gl_FragColor=vec4(c,1.);')); this.sea.rotation.x = -Math.PI / 2;
+    this.wall = new THREE.Mesh(new THREE.PlaneGeometry(2200, 300, 1, 1), water('float y=p.y/300.+.5,e=.86+.1*n(vec2(p.x*.02,t*.4));if(y>e)discard;float w=n(vec2(p.x*.05,p.y*.02-t*1.6))*.6+n(vec2(p.x*.16,p.y*.07-t*3.))*.4;vec3 c=mix(vec3(.01,.13,.18),vec3(.1,.5,.56),w*.6+y*.4);c=mix(c,vec3(.92,.98,1.),smoothstep(e-.13,e,y+w*.05)+smoothstep(.12,.0,y)*.8);gl_FragColor=vec4(c,1.);')); this.wet = wet;
+    for (const o of [this.sea, this.wall]) { o.visible = false; o.frustumCulled = false; S.add(o); }
 
     this.bits = Array.from({ length: BITS }, () => ({ l: 0 })); this.bi = 0; const bg = this.bitG = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BITS * 3), 3)); bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BITS * 3), 3));
     const bits = new THREE.Points(bg, new THREE.PointsMaterial({ size: 3, map: view.glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); bits.frustumCulled = false; S.add(bits);
@@ -111,7 +124,7 @@ export class Sky {
   draw(dt, e) {
     this.time += dt; const f = e.f, T = this.time, c = this.cam, still = e.over && !e.arrived ? 0.15 : 1;
     this.shake = Math.max(0, this.shake - dt * 1.7); const sh = Math.min(1, this.shake) ** 2 * 0.05, j = () => (Math.random() - 0.5) * sh;
-    this.kick += ((e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
+    this.kick += ((e.mate ? 0 : e.arrived ? 2.2 : e.stick.boost && !e.over ? 1 : 0) - this.kick) * Math.min(1, dt * 4); this.lens();
     c.quaternion.setFromRotationMatrix(this.M.makeBasis(this.V.copy(e.r), this.S.copy(e.u), this.axis.copy(e.f).negate())); c.rotateX(j()); c.rotateY(j()); c.rotateZ(e.roll + j()); c.updateMatrixWorld();
 
     const n = [0, 0, 0, 0];
@@ -125,7 +138,9 @@ export class Sky {
     const v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
     this.dust.forEach((p, i) => { p.set(wrap(p.x - f.x * v * dt), wrap(p.y - f.y * v * dt), wrap(p.z - f.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + f.x * len, p.y + f.y * len, p.z + f.z * len); }); A.needsUpdate = true;
 
-    if (e.goal) { const t = e.goal, d = Math.hypot(t.x, t.y, t.z), o = this.sight.visible ? this.sight : this.world; o.position.set(t.x, t.y, t.z).multiplyScalar(500 / d); if (o === this.sight) { o.lookAt(0, 0, 0); o.material.uniforms.t.value = T; } else o.rotation.y += dt * 0.03; o.scale.setScalar(500 * (o === this.sight ? 175 * (this.to.s || 1) : 100) / Math.max(d, 230)); }
+    this.mate.visible = !!e.mate; if (e.mate) { const m = e.mate; this.mate.position.set(m.x, m.y, m.z - BEHIND); this.mate.rotation.z = m.a; this.hatch.position.set(e.set.door, 0, 1.5); this.frame.scale.setScalar(0.92 + Math.sin(T * 5) * 0.05); }
+    this.sea.visible = this.wall.visible = !!e.sea; if (e.sea) { this.wet.t.value = T; this.wet.at.value.x += f.x * v * dt; this.wet.at.value.y += f.z * v * dt; this.sea.position.y = -e.alt; this.wall.position.set(0, 105 - e.alt, e.gap + 12); this.wall.rotation.x = 0.16; this.shake = Math.max(this.shake, 0.5 * (1 - e.gap / 120)); }
+    if (e.goal || e.back) { const t = e.goal || e.back, d = Math.hypot(t.x, t.y, t.z), o = this.sight.visible ? this.sight : this.world; o.position.set(t.x, t.y, t.z).multiplyScalar(500 / d); if (o === this.sight) { o.lookAt(0, 0, 0); o.material.uniforms.t.value = T; } else o.rotation.y += dt * 0.03; o.scale.setScalar(500 * (o === this.sight ? 175 * (this.to.s || 1) : 100) / Math.max(d, 230)); }
     const g = e.ring; const g2 = e.gates[1]; this.next.visible = !!g2; if (g2) { this.next.position.set(g2.x, g2.y, g2.z); this.next.lookAt(g2.x + g2.nx, g2.y + g2.ny, g2.z + g2.nz); this.next.scale.setScalar(GATE / RING); }
     this.ring.visible = !!g; if (g) { this.ring.scale.setScalar(e.wide / RING); this.ring.position.set(g.x, g.y, g.z); this.ring.lookAt(g.x + g.nx, g.y + g.ny, g.z + g.nz); this.spokes.rotation.z = T * 0.8; }
     const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= f.x * v * dt * 0.6; b.p.y -= f.y * v * dt * 0.6; b.p.z -= f.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
@@ -143,7 +158,16 @@ export class Sky {
   glass(g, e, top) {
     const { w, h, low } = this, cx = w / 2, cy = low / 2, unit = low / 2 / Math.tan(this.cam.fov * Math.PI / 360) * h / low; g.clearRect(0, 0, w, h); if (e.over) return;
     g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff3d6b0'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); for (const s of [-1, 1]) { g.moveTo(cx + s * 7, cy); g.lineTo(cx + s * 20, cy); } g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 13); g.stroke();
-    if (e.safe) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
+    if (e.mate) {      // docking: where the ship drifts to, and whether it is slow enough
+      const a = this.spot({ ...e.touch, z: e.touch.z - BEHIND }), p = this.spot({ ...e.port, z: e.port.z - BEHIND }), good = e.off() < e.set.room, fast = e.fast(); g.save(); g.strokeStyle = g.fillStyle = fast ? RED : CREAM; g.lineWidth = good && !fast ? 6 : 3; g.shadowColor = '#000'; g.shadowBlur = 5; if (!a.behind) { g.beginPath(); g.arc(a.x, a.y, 15, 0, 7); g.moveTo(a.x + 4, a.y); g.arc(a.x, a.y, 4, 0, 7); g.stroke(); }
+      g.font = '800 17px Rubik'; g.textAlign = 'center'; if (fast) g.fillText('Too fast, let go of Boost', cx, low - 74); else if (good) g.fillText('In line', cx, low - 74); g.fillStyle = CREAM; if (!p.behind && e.z > 40) g.fillText('Door', p.x, p.y - 30); g.restore();
+    }
+    if (e.sea) {       // the wave leans over the ship from behind
+      const k = Math.max(0, 1 - e.gap / 130); if (k > 0) { const s = low * 0.42 * k, q = g.createLinearGradient(0, 0, 0, s); q.addColorStop(0, '#02222eee'); q.addColorStop(1, '#0e6678a0'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); const N = 48, y = i => s * (0.7 + 0.16 * Math.sin(i * 0.33 + this.time * 2.2) + 0.09 * Math.sin(i * 0.71 - this.time * 3.1)); for (let i = N; i >= 0; i--) g.lineTo(w * i / N, y(i)); g.fill();
+        g.fillStyle = '#eefbff'; g.beginPath(); for (let i = 0; i <= N; i++) { const x = w * i / N, r = s * 0.09 * (0.7 + 0.5 * Math.sin(i * 2.3 + this.time * 4)) + 2; g.moveTo(x + r, y(i)); g.arc(x, y(i), r, 0, 7); if (i % 4 === 0) { const d = (this.time * 0.9 + i * 0.37) % 1; g.moveTo(x + 9, y(i) + d * s * 0.7); g.arc(x + 6, y(i) + d * s * 0.7, 3 * (1 - d) + 1, 0, 7); } } g.fill(); }
+      g.save(); const n = Math.round(e.gap), near = e.gap < 90, W = Math.min(220, w * 0.5), y = low - 74; g.shadowColor = '#000'; g.shadowBlur = 5; g.fillStyle = near ? RED : CREAM; g.font = '800 16px Rubik'; g.textAlign = 'center'; g.fillText(near ? 'The wave is close: Boost!' : 'Wave behind you: ' + n, cx, y - 8); g.shadowBlur = 0; g.fillStyle = '#0008'; g.fillRect(cx - W / 2, y, W, 7); g.fillStyle = near ? RED : CREAM; g.fillRect(cx - W / 2, y, W * Math.min(1, e.gap / 300), 7); g.restore();
+    }
+    if (e.safe && !e.mate) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; if (!e.sea) g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
     if (e.flipped) {   // which way is up, as an arrow around the middle
       const c = Math.cos(e.roll), s = Math.sin(e.roll), x = e.r.y * c + e.u.y * s, y = e.u.y * c - e.r.y * s; g.save(); g.translate(cx, cy); g.fillStyle = g.strokeStyle = '#fff3d6'; g.shadowColor = '#000'; g.shadowBlur = 6; g.font = '800 22px Rubik'; g.textAlign = 'center'; g.fillText('Upside down', 0, -34);
       const a = Math.atan2(-y, x); g.fillText('Up', Math.cos(a) * 90, Math.sin(a) * 90 + 8); g.rotate(a); g.lineWidth = 6; g.beginPath(); g.moveTo(26, 0); g.lineTo(50, 0); g.stroke(); g.beginPath(); g.moveTo(68, 0); g.lineTo(46, -13); g.lineTo(46, 13); g.fill(); g.restore();
@@ -180,6 +204,8 @@ export function radar(g, s, e) {
   g.strokeStyle = '#2c6b48'; g.lineWidth = s * 0.012; g.beginPath(); for (const q of [0.5, 0.96]) { g.moveTo(c + c * q, c); g.arc(c, c, c * q, 0, 7); } g.moveTo(c, c); g.lineTo(c - s * 0.32, 0); g.moveTo(c, c); g.lineTo(c + s * 0.32, 0); g.stroke();
   const at = p => [c + (p.x * r.x + p.y * r.y + p.z * r.z) / R * c, c - (p.x * f.x + p.y * f.y + p.z * f.z) / R * c];
   for (const q of e.rocks) { if (Math.abs(q.x * u.x + q.y * u.y + q.z * u.z) > 45 + q.r || Math.hypot(q.x, q.y, q.z) > R) continue; const [x, y] = at(q); g.fillStyle = q.warn ? RED : '#6fd39a'; g.beginPath(); g.arc(x, y, Math.max(s * (q.warn ? 0.035 : 0.015), q.r / R * c), 0, 7); g.fill(); }
+  if (e.mate) { const p = at({ x: e.port.x * 4, y: 0, z: e.port.z }); g.strokeStyle = CREAM; g.lineWidth = s * 0.035; g.beginPath(); g.arc(p[0], Math.max(c * 0.14, p[1]), s * 0.045, 0, 7); g.stroke(); }
+  if (e.sea) { const a = at({ x: -400, y: 0, z: e.gap }), b = at({ x: 400, y: 0, z: e.gap }); g.strokeStyle = e.gap < 90 ? RED : '#9fd8de'; g.lineWidth = s * 0.05; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
   if (e.goal && !e.ring) { const [x, y] = at(e.goal), a = Math.atan2(y - c, x - c); g.fillStyle = CREAM; g.beginPath(); g.arc(c + Math.cos(a) * c * 0.88, c + Math.sin(a) * c * 0.88, s * 0.045, 0, 7); g.fill(); }
   if (e.ring) { let [x, y] = at(e.ring); const d = Math.hypot(x - c, y - c), m = c * 0.86; if (d > m) { x = c + (x - c) / d * m; y = c + (y - c) / d * m; } g.strokeStyle = e.goal ? CREAM : BLUE; g.lineWidth = s * 0.035; g.beginPath(); g.arc(x, y, s * 0.045, 0, 7); g.stroke(); }
   g.fillStyle = '#ffc21a'; g.beginPath(); g.moveTo(c, c - s * 0.07); g.lineTo(c + s * 0.05, c + s * 0.05); g.lineTo(c - s * 0.05, c + s * 0.05); g.fill(); g.restore();

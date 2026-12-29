@@ -393,6 +393,7 @@ export class Cockpit {
   ring(kind, color) { const r = this.rings[kind]; if (r) r.material.color.set(color || '#2b2722'); }
 
   draw(dt, ctl) {
+    this.pace(dt);      // first, because a new size empties the picture
     this.time += dt; if (ctl) this.ctl = ctl; const c = this.ctl, M = this.m, T = this.time, ease = 1 - Math.exp(-dt * 26);
     const grab = k => { for (const g of this.grabs.values()) if (g.kind === k) return g; };
     let moved = this.dirty > 0; if (moved) this.dirty--;
@@ -427,7 +428,7 @@ export class Cockpit {
     this.alarm.intensity = this.danger ? (0.5 + 0.5 * Math.sin(T * 11)) * 16 * this.danger : this.off ? 6 : 0;
     this.shake = Math.max(0, this.shake - dt * 1.6); const sh = Math.min(1, this.shake) ** 2 * 0.09 + (this.fx.shake ? 0.018 : 0);
     this.cam.position.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0); this.cam.rotation.z = (Math.random() - 0.5) * sh * 0.25; this.cam.updateMatrixWorld();
-    this.r.render(this.scene, this.cam); this.pace(dt);
+    this.r.render(this.scene, this.cam);
   }
   // a slow phone gets fewer pixels
   pace(dt) {

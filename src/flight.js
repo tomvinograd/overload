@@ -8,7 +8,8 @@ export const FLIGHTS = {
 export const MOST = 440, FAR = 360, SHIP = 2, RING = 14, HULL = 3, BANK = 0.45, NEAR = 260;
 export const GATE = 17;
 const TURN = 0.95, NOSE = 0.85, SAFE = 1.5, SECTOR = 20, WARN = 2.1;
-const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k)), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+export const toward = (a, b, k) => a + (b - a) * (1 - Math.exp(-k));
+export const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const spin = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); for (const i of ['x', 'y', 'z']) { const p = a[i], q = b[i]; a[i] = p * c + q * s; b[i] = q * c - p * s; } };   // a turns toward b
 // How far the surface of a rock is from its middle, in a direction of the rock's own. The drawing uses the same numbers, so what looks like a hit is one.
 export const surface = (look, x, y, z) => { const s = [1, 4, 8, 2.5][look]; return 0.92 + 0.13 * Math.sin(x * 3 + s) * Math.cos(y * 3.4 + s * 2) + 0.08 * Math.sin(z * 6 + s * 3) + 0.04 * Math.sin(x * 11 + y * 9 + s); };
@@ -116,6 +117,9 @@ export class Flight {
     else if (to) { if (g.t > 25) this.wide = Math.min(60, this.wide + dt * 2); const ahead = dot(g, f) > 0; if (g.ahead && !ahead && l < 200) { this.wide = Math.max(this.wide, Math.min(45, this.wide + 5)); this.event('missed'); } g.ahead = ahead; }
     else if (l > 420) { this.ring = null; this.ringIn = 1.5; }
   }
+  // A life lost to something else than a rock.
+  hurt(why) { if (this.over) return; this.lives--; this.safe = SAFE; this.event('hit', { ...this.ahead(6), r: 3, why }); if (!this.lives) { this.over = true; this.event('dead'); } }
+  hud() { return this.gates.length ? [`${this.all - this.gates.length}/${this.all}`, 'rings'] : [Math.floor(this.left()).toLocaleString('en-US'), 'to go']; }
   // The way still to go, and the part of it that is done.
   left() { const g = this.goal; return Math.max(0, Math.hypot(g.x, g.y, g.z) - NEAR); }
   done() { return this.all ? (this.all - this.gates.length) / (this.all + 1) : 1 - this.left() / (this.goal.far - NEAR); }

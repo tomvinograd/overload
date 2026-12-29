@@ -1,4 +1,4 @@
-// The campaign, "The Long Night": what is told, and how each flight goes. No screen here.
+// The campaign, "The Long Night": what is told, how each flight goes, and in which order (plot, at the end). No screen here.
 // {y4} {y7}: years lost at home in chapters 4 and 7. {age4} {age7}: how old Maya is after them.
 // A line is [who, text]; nobody = the story itself. beats: [tasks done, who, text, trouble]. rate: years at home for each second of flight.
 const EASY = ['knob', 'throttle', 'slider', 'switches'], MORE = [...EASY, 'plug', 'button'], ALL = [...MORE, 'wheel', 'rocks', 'seq'];
@@ -8,46 +8,50 @@ export const CHAPTERS = [
       ['Tobi', 'Good morning! You slept for four years. I am Tobi, the ship. My jokes are set to 60 percent.'],
       ['Tobi', 'Now the bad news. Do what the red cards say, or we stop breathing.']],
     beats: [[1, 'Tobi', 'See? Your hands remember.'], [5, 'You', 'Who else is on board?'], [7, 'Tobi', 'Nobody. I am sorry.'], [9, 'Tobi', 'Air is back. You may breathe in now.']],
-    after: [['', 'A photo floats past you. A girl, nine years old, with your eyes. On the back it says: "Come home. Maya."']] },
+    after: [['', 'A photo floats past you. A girl, nine years old, with your eyes. On the back it says: "Come home. Maya."']],
+    mail: [['Maya', 'Hi! I am ten today. Grandma says you are asleep and cannot hear me. I saved you some cake. It is gone now.']] },
   { name: 'The cold Sun', place: 'earth', kit: MORE, from: 2, goal: 16,
     before: [['', 'It comes back in pieces. Something was growing on the Sun. People called it the moss. It eats light.'],
       ['', 'Every summer was shorter than the last. Then it snowed in July, and the corn died.'],
       ['', 'Only one star near us never went dark. It is called Lantern. Somebody had to go and ask it why. You remember launch day.']],
     beats: [[0, 'Radio', 'All engines on. Good luck up there.', 'shake'], [5, 'Maya', 'Will you be gone long?'], [8, 'You', 'I will be back before you are taller than me.'], [12, 'Radio', 'You are leaving the air. Hold on!', 'shake']],
-    after: [['', 'You promised her. That was four years ago. She is thirteen now.']] },
+    after: [['', 'You promised her. That was four years ago. She is thirteen now.']],
+    mail: [['Maya', 'I am twelve. We moved south because of the snow. I took your coat with me. It is still too big.']] },
   { name: 'The door', place: 'door', kit: [...MORE, 'wheel'], from: 4, goal: 19, breaks: true,
     before: [['', 'Behind Saturn hangs a round hole in space. Nobody knows who left it there.'],
       ['Tobi', 'Think of space as a sheet of paper. Fold it, push a pencil through. We are the pencil.'],
       ['Tobi', 'On the other side is Lantern. Probably.']],
     beats: [[1, 'Tobi', 'Parts may come off. Put them back when you need them.'], [7, 'Tobi', 'We are inside. Do not ask me where that is.', 'shake'], [12, 'You', 'Is it supposed to bend like that?', 'glitch'], [16, 'Tobi', 'I see stars! New ones!']],
-    after: [['', 'It is quiet again. There are stars everywhere, and not one of them is where it should be.']] },
+    after: [['', 'It is quiet again. There are stars everywhere, and not one of them is where it should be.']],
+    mail: [['Maya', 'They say you went through the door, and that letters take long now. I am thirteen. The coat almost fits.']] },
   { name: 'One hour', place: 'sea', kit: [...MORE, 'wheel', 'rocks'], from: 7, goal: 20, breaks: true, rate: 0.25, years: [8, 20],
     before: [['', 'On the way lies a world that is all sea. An old probe landed there, with the only map of Lantern.'],
       ['Tobi', 'It circles a dark star, and heavy things slow down time. Every second down there is three months at home.'],
       ['Tobi', 'So please do not stop to look at the view.']],
-    beats: [[1, 'Tobi', 'The water only reaches your knees. How nice.'], [5, 'You', 'Are those mountains?'], [8, 'Tobi', 'Those are not mountains. Those are waves!', 'fog'], [13, 'Tobi', 'I have the map. Up, up, up!', 'shake']],
+    beats: [[1, 'Tobi', 'The water only reaches your knees. How nice.'], [5, 'You', 'Are those mountains?'], [8, 'Tobi', 'Those are not mountains. Those are waves!', 'fog'], [13, 'Tobi', 'I have the map! Start the engines, quickly!', 'shake']],
     after: [['Tobi', 'We were down there for less than an hour. At home, {y4} years went by. There are messages.'],
-      ['Maya', 'Hi. I am {age4} now. I was angry at you for a long time. It is cold here. I still look up every night.']] },
+      ['Maya', y => y.y4 > 16 ? 'Hi. I am {age4}. I stopped writing for some years. I did not know what to say to a star. It is cold here. I still look up.' : 'Hi. I am {age4} now. I was angry at you for a long time. It is cold here. I still look up every night.']] },
   { name: 'Knock, knock', place: 'lantern', kit: [...EASY, 'plug', 'seq', 'wheel'], from: 10, goal: 20, breaks: true, help: true, ship: true, love: 'seq',
     before: [['', 'Lantern, at last. Warm and bright. And next to you hangs another ship. It is not one of ours.'],
       ['', 'Something knocks on your hull. Three times. You knock back, three times.'],
       ['Tobi', 'It cannot hear words. I think it talks in colors. Answer it! Blue cards are help from out there. You can skip those.']],
     beats: [[3, 'Tobi', 'That means hello. Or soup.'], [8, 'Knock', 'You. Small. Alone. Me also alone.'], [12, 'Knock', 'My sun goes dark. Your sun goes dark?'], [16, 'You', 'Yes. Mine too.']],
     after: [['', 'You name your friend Knock. It came for the same reason as you, and it has been waiting here since before you were born.'],
-      ['Knock', 'Two is better than one. Two is much better.']] },
+      ['Knock', 'Two is better than one. Two is much better.']],
+    mail: [['Maya', 'I work on the big mirrors now. We catch what is left of the light and send it to the farms. Some days it is enough.']] },
   { name: 'The song of a star', place: 'close', kit: ALL, from: 13, goal: 23, breaks: true, help: true, ship: true,
     before: [['', 'Together you find the answer. Lantern flickers, very fast, in colors. It is like a song, and the moss cannot hold on to it.'],
       ['', 'If you record the song, you can play it to a sick sun. But you have to fly close. Much too close.'],
       ['Knock', 'You do hard thing. I do help. Go, go, go.']],
     beats: [[3, 'Tobi', 'It is getting warm. I am not joking.'], [8, 'Tobi', 'A flare! We are losing the lights!', 'dark'], [14, 'Knock', 'Bad heat. Good friend. Stay.'], [19, 'Tobi', 'Almost all of it. A few more notes!', 'shake']],
-    after: [['', 'You have it. A song that can wake a sun. Knock gets a copy, and you both knock on the glass for a while, because there is no word for this.']] },
+    after: [['', 'You have it. A song that can wake a sun. Knock gets a copy, and you both knock on the glass for a while, because there is no word for this.']],
+    mail: [['Maya', 'I have a daughter. She is loud and very funny, so she is like you. I showed her which star is Lantern. She waved.']] },
   { name: 'The dark star', place: 'hole', kit: ALL, from: 16, goal: 24, breaks: true, help: true, ship: true, rate: 0.6, years: [25, 40],
     before: [['Tobi', 'The door behind us has closed. There is another way home: we fall at the dark star, and miss.'],
-      ['Tobi', 'It will throw us all the way back. But time stands almost still down there. It will cost years. Many years.'],
-      ['', 'You send Maya one line: "I am late. I am coming."']],
+      ['Tobi', 'It will throw us all the way back. But time stands almost still down there. It will cost years. Many years.']],
     beats: [[3, 'Tobi', 'I am setting my jokes to zero.'], [8, 'Tobi', 'Light is bending. So are we.', 'glitch'], [13, 'Knock', 'I fly beside. Do not look down.', 'dark'], [20, 'Tobi', 'Now! Everything we have!', 'shake']],
     after: [['', 'Out. The dark star lets you go. At home, {y7} more years are gone.'],
-      ['Maya', 'I am {age7}. I have gray hair, and your eyes. The snow is up to the roof. I still look up.']] },
+      ['Maya', y => y.word === 'free' ? 'I am {age7}. You told me not to wait. I cried, and then I lived. I had a good life in the snow. I still look up.' : 'I am {age7}. I have gray hair, and your eyes. The snow is up to the roof. You said you are coming. I set the table.']] },
 ];
 export const CHOICE = { name: 'One tank', place: 'hole',
   before: [['', 'Knock does not answer. Its ship was hit, and it is sliding back toward the dark star.'],
@@ -61,7 +65,7 @@ export const ENDS = {
     bright: 'dawn',
     after: [['', 'The moss slides off like snow from a roof. The Sun is so bright that you have to look away.'],
       ['', 'She is {age7} and you are not even fifty. She stands in the wet grass, looks at you, and measures with her hand.'],
-      ['Maya', 'You are late. I am taller than you.'],
+      ['Maya', y => y.word === 'free' ? 'I told you I would live. And you are late. And I am taller than you.' : 'You are late. I am taller than you.'],
       ['', 'That night one small star blinks. Three times. You find a lamp, and you blink back.']] },
   friend: { pick: 'Turn back for Knock', hint: 'Send the song home alone', name: 'Three knocks', place: 'hole', kit: ALL, from: 20, goal: 26, breaks: true, help: true, ship: true,
     before: [['', 'The probe leaves with the song and a letter to Maya. It gets small very fast. You turn the ship around.'], ['Tobi', 'For the record, this is a terrible idea. I like it.']],
@@ -71,10 +75,47 @@ export const ENDS = {
       ['', 'Knock will need help with its own sun. It is a long way. You find that you do not mind.'],
       ['Maya', 'Your probe came down in our field. The Sun is back! We planted corn. I read your letter to everyone. Look up tonight, I am waving.'],
       ['', 'Three knocks on the hull. You knock back, three times.']] },
+  both: { pick: 'The third way', hint: 'Two ships, one path', name: 'Two lights', place: 'hole', kit: ALL, from: 20, goal: 26, breaks: true, help: true, ship: true,
+    before: [['Tobi', 'Wait. The records of the old crew! They found a path around the dark star. With the fuel you gave Knock, two ships can ride it, tied together.'], ['Knock', 'Together?'], ['You', 'Together.']],
+    beats: [[3, 'Tobi', 'Rope is tight. Both engines on.'], [8, 'Knock', 'I pull left. You pull right. Good!', 'shake'], [14, 'Tobi', 'It is getting dark. Trust the records.', 'dark'], [21, 'Knock', 'Light! Small light! Your sun!']],
+    bright: 'dawn',
+    after: [['', 'The moss slides off the Sun like snow from a roof. Two ships hang in the new light, and one of them has never seen it before.'],
+      ['Maya', 'You are late. And you brought somebody.'],
+      ['Knock', 'Small one is not small. Hello, hello, hello.'],
+      ['', 'Knock stays for one summer. Then it takes the song home, to its own sun, with enough fuel for the way back.'],
+      ['', 'Every night one star blinks three times. Maya blinks back first. She learned the words from you.']] },
 };
+// What the pilot decides on the way, and what comes of it. Each pick is [picture, name, what it costs, what is kept].
+const CHOICES = {
+  records: { name: 'The old crew', place: 'sea', pages: [['Tobi', 'The probe also holds the records of its crew. Where they flew, and what they learned. Copying them takes sixteen seconds. That is four years at home.'], ['', 'Do you take the records?']],
+    picks: [['learn', 'Copy them', 'Maya waits 4 years more', { records: true }], ['play', 'Leave them', 'Every second counts', { records: false }]] },
+  fuel: { name: 'Half a tank', place: 'lantern', pages: [['Knock', 'Long way home. My fuel is small. Too small, I think.'], ['Tobi', 'We could give half of our spare fuel. Then there is no Boost on the way to the dark star.'], ['', 'Do you share the fuel?']],
+    picks: [['friend', 'Share it', 'Your next flight has no Boost', { fuel: true }], ['play', 'Keep it', 'We may need every drop', { fuel: false }]] },
+  word: { name: 'One line', place: 'hole', pages: [['Tobi', 'Before we fall, one short message to Maya will get through. After that it will be quiet for a very long time.'], ['', 'What do you write?']],
+    picks: [['home', '"I am coming"', 'She will wait for you', { word: 'coming' }], ['friend', '"Do not wait"', 'She will live her life', { word: 'free' }]] },
+};
+export const NEED = 12;     // stars of chapters 1 to 7 that the third ending asks for, of 21
 // The flights by hand from place to place (rules in flight.js), by the chapter they lead to. after: once its pages were told, not before them.
 // beats: [part of the way, who, text]. goal: what is ahead. look: colors of the planet below (low land, high land, edge of the air), of its half of the dial, and of the rocks (hue, saturation, light).
 export const TRIPS = {
+  dock: { kind: 'dock', name: 'Two doors', to: 'Knock', goal: 'lantern', place: 'lantern', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#7468ad' }, fly: { far: 125, door: 11, spin: 0.6, room: 2.2, soft: 5, gust: 9.5 },
+    pages: [['', 'Knock wants to meet you. Its door goes round and round, like everything on its ship.'], ['Tobi', 'Follow the door with the stick, come close with Boost, and touch it softly. Softly is not how we usually do things.']],
+    beats: [[0.25, 'Knock', 'Slow. Slow is good.'], [0.7, 'Tobi', 'Let go of Boost before we touch it.']] },
+  wave: { kind: 'wave', name: 'The wave', to: 'The sky', goal: 'hole', place: 'sea', look: { ground: ['#0b3a4a', '#17708c', '#9fd8de'], dial: '#17708c', rock: [0.07, 0.14, 0.34] }, fly: { n: 48, speed: 62, wave: 1.2, far: 4200 },
+    pages: [['', 'The sea pulls back. Behind you a wave stands up, and it does not stop standing up.'], ['Tobi', 'It is faster than we are. Use Boost when it comes close, and do not touch the water.']],
+    beats: [[0.25, 'Tobi', 'I am not looking back. You are not looking back.'], [0.5, 'You', 'How high is it?'], [0.7, 'Tobi', 'Yes.']] },
+  lasthome: { duty: { every: 4.5, time: 7 }, name: 'Play it loud', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 285, speed: 84, aim: 1.15, drift: 9, far: 3700, rings: 7, sway: 15, guards: 5 },
+    pages: [['Tobi', 'The moss is breaking, but the song has to be played from close by. You fly. And do what the console asks. Both at once.'], ['', 'You put one hand on the stick, and the other on the console.']],
+    beats: [[0.3, 'Tobi', 'It hears us!'], [0.6, 'Maya', 'The sky is turning yellow. What are you doing up there?'], [0.8, 'You', 'Coming home.']] },
+  lastfriend: { duty: { every: 4.5, time: 7 }, name: 'Pull', to: 'The way out', goal: 'lantern', place: 'hole', look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 285, speed: 84, aim: 1.15, drift: 9, far: 3700, rings: 7, sway: 15, guards: 5 },
+    pages: [['Tobi', 'The hook holds. Now pull us both out. You fly, and do what the console asks. Both at once.'], ['Knock', 'I hold on. You hold on. We hold on.']],
+    beats: [[0.3, 'Knock', 'Rope is good.'], [0.6, 'Tobi', 'The dark star is letting go!'], [0.8, 'Knock', 'You are very bad at going home. Thank you.']] },
+  lastboth: { duty: { every: 4, time: 6.5 }, name: 'The song of two', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 295, speed: 87, aim: 1.08, drift: 10, far: 3900, rings: 7, sway: 16, guards: 6 },
+    pages: [['Tobi', 'Two ships, one song, in two voices. You fly, and do what the console asks. Both at once.'], ['Knock', 'I sing low. You sing high.']],
+    beats: [[0.3, 'Knock', 'La, la, la. Is this good?'], [0.6, 'Tobi', 'It is terrible. It works!'], [0.8, 'Maya', 'There are two of you!']] },
+  both: { name: 'The narrow path', to: 'The path', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 290, speed: 88, aim: 1.05, drift: 10, far: 3900, rings: 8, sway: 16, guards: 6 },
+    pages: [['Tobi', 'The old crew marked it with rings. It is narrow, and the stones know it too.']],
+    beats: [[0.3, 'Knock', 'Rope is long. Rope is good.'], [0.55, 'You', 'Stay close.'], [0.78, 'Tobi', 'I can see the path!']] },
   2: { name: 'Rings of ice', to: 'The door', goal: 'door', look: { ground: ['#4a3517', '#8a6a35', '#d9b877'], dial: '#b98f4c', rock: [0.1, 0.03, 0.6] }, fly: { n: 270, speed: 82, aim: 1.25, drift: 8, far: 3400, rings: 7, sway: 12, guards: 5 },
     pages: [['', 'The next memory is Saturn. Its rings are ice and stone, and the way to the door goes right through them.'], ['Tobi', 'Take the stick, please. I marked the safe way with white rings. Fly through every one of them.']],
     beats: [[0.3, 'Tobi', 'That one was as big as a house. I measured.'], [0.6, 'You', 'Is there a quieter road?'], [0.82, 'Tobi', 'There it is. A hole with nothing around it.']] },
@@ -94,4 +135,29 @@ export const TRIPS = {
     pages: [['Tobi', 'Everything here falls toward the dark star. Pieces of its ship are falling too. Stay out of their way.']],
     beats: [[0.3, 'You', 'Knock! Can you hear me?'], [0.55, 'Tobi', 'Three knocks. Very quiet. Straight ahead.'], [0.78, 'You', 'Hold on!']] },
 };
-export const fill = (s, y) => s.replace(/\{(\w+)\}/g, (_, k) => ({ y4: y.y4, y7: y.y7, age4: 13 + y.y4, age7: 13 + y.y4 + y.y7 })[k]);
+// A failed try makes the next one a little easier.
+export function eased(t, tries) {
+  const k = 0.86 ** tries, f = t.fly; if (t.kind === 'dock') return { ...f, spin: f.spin * k, room: f.room / k, soft: f.soft / k ** 0.5, gust: f.gust * k };
+  if (t.kind === 'wave') return { ...f, n: Math.round(f.n * k), wave: 1 + (f.wave - 1) * k, far: f.far * 0.94 ** tries };
+  return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.94 ** tries, rings: Math.max(4, f.rings - tries) };
+}
+export const STEPS_FOR_TESTS = TRIPS;
+
+// A chapter as a list of steps. y: what is kept of the story so far (see saga in main.js). at: 0 to 6, or 7 for the last one, which begins with the great choice.
+// tell: pages. sail: a flight by hand. tasks: the console. talk: words with Knock. choose: a choice to keep. stars: how the chapter went.
+const missing = y => [!y.records && 'the records of the old crew', !y.fuel && 'fuel for Knock', y.sum < NEED && `${NEED} stars before the last chapter`].filter(Boolean);
+export function plot(at, y) {
+  const c = CHAPTERS[at], tell = (pages, more) => ({ do: 'tell', pages, ...more }), fly = (key, place) => [tell(TRIPS[key].pages, { name: TRIPS[key].name, place: TRIPS[key].place ?? TRIPS[key].from ?? place, last: 'Fly' }), { do: 'sail', key }], pick = k => ({ do: 'choose', ...CHOICES[k] });
+  const tasks = { do: 'tasks', at }, end = c && [tell(c.after, { last: c.mail ? 'Next' : '' }), ...(c.mail ? [tell(c.mail, { head: 'A message from home', name: 'Maya', last: '' })] : []), { do: 'stars' }];
+  if (at === 0 || at === 1) return [tell(c.before, { last: 'Fly' }), tasks, ...end];
+  if (at === 2) return [...fly(2), tell(c.before, { last: 'Fly' }), tasks, ...end];
+  if (at === 3) return [...fly(3), tell(c.before, { last: 'Fly' }), tasks, pick('records'), ...fly('wave'), ...end];
+  if (at === 4) return [...fly(4), tell(c.before, { last: 'Fly' }), tasks, ...fly('dock'), ...end];
+  if (at === 5) return [tell([['', 'There is a wall of glass between you now. Knock taps a color on it, and waits.'], ['Tobi', 'I can guess what it means. But I think it wants to teach you, not me.']], { name: 'Words', last: 'Listen' }), { do: 'talk', n: 1 }, tell(c.before, { last: 'Fly' }), tasks, ...end.slice(0, 1), pick('fuel'), ...end.slice(1)];
+  if (at === 6) return [tell(c.before), pick('word'), tell([['', 'Where you are going, radios will not work. Colors will.'], ['Knock', 'Again! More words!']], { name: 'More words', place: 'lantern', last: 'Listen' }), { do: 'talk', n: 2 }, ...fly(6, 'lantern'), tasks, ...end];
+  const third = !missing(y).length; if (!y.end) return [{ do: 'end', name: CHOICE.name, place: CHOICE.place, pages: [...CHOICE.before, ['', CHOICE.ask]], picks: Object.entries(ENDS).filter(([k]) => k !== 'both' || third).map(([k, e]) => [k === 'both' ? 'both' : k, e.pick, e.hint, { end: k }]) }];
+  const e = ENDS[y.end], begin = y.end === 'home' ? [...fly('home'), tell(e.before, { last: 'Fly' })] : [tell(e.before), ...fly(y.end, 'hole')], quiet = y.end === 'friend' ? [tell([['', 'Its ship is dark. The radio is dead. One small light blinks in the window.']], { name: 'One small light', last: 'Listen' }), { do: 'talk', n: 3 }] : [];
+  const more = y.ends?.includes('both') || y.end === 'both' ? [] : [['', third ? 'There is one more ending. You already have everything for it. Look closely at the last choice.' : `There is one more ending, for those who bring ${missing(y).join(', and ')}.`]];
+  return [...begin, ...quiet, tasks, ...fly('last' + y.end), tell([...e.after, ...more], { name: 'The end', head: 'The Long Night', place: e.bright, last: '' }), { do: 'stars' }];
+}
+export const fill = (s, y) => (typeof s === 'function' ? s(y) : s).replace(/\{(\w+)\}/g, (_, k) => ({ y4: y.y4, y7: y.y7, age4: 13 + y.y4, age7: 13 + y.y4 + y.y7 })[k]);
