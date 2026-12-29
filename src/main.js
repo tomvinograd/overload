@@ -1,4 +1,5 @@
-import { Engine, Practice, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
+import { CHAPTERS, CHOICE, ENDS, fill } from './story.js';
+import { Engine, Practice, Story, LESSONS, Bot, ATTACKS, PARTS, LIVES, LEVEL_NAMES, DEFAULT_ATTACK, pace } from './engine.js';
 import { Cockpit, SEQ, SOCKETS, HULLS } from './cockpit.js';
 import { Room, RELAYS } from './net.js';
 import { sfx, wake, mute, isMuted, engineHum, buzz } from './audio.js';
@@ -31,7 +32,7 @@ try {
   });
 } catch (e) { document.querySelector('#menu .lead').textContent = 'This browser cannot show 3D (WebGL), so the game cannot run here.'; throw e; }
 
-const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') openHall(); };
+const show = s => { body.dataset.screen = s; sill(); if (s === 'menu') { view.place(); openHall(); } };
 function sill() { const y = (1 - view.limit) / 2 * innerHeight; body.style.setProperty('--sill', y + 'px'); room4rocks(); }
 function room4rocks() {
   const h = innerHeight, b = body.dataset.screen === 'play' ? Math.max(62, $('cards').getBoundingClientRect().bottom, $('tip').getBoundingClientRect().bottom) : 0, names = $('rivals').classList.contains('many') ? $('rivals').offsetHeight : 0, bottom = (1 - view.limit) / 2 * h - names;
@@ -50,7 +51,7 @@ const HOW = { knob: 'turn to', throttle: 'push to', slider: 'slide to', switches
 const VERB = { knob: 'Turn power to', throttle: 'Push thrust to', slider: 'Slide radio to', switches: 'Set switches', seq: 'Press colors', wheel: 'Spin the valve', mash: 'Hit the pump', hold: 'Hold the pump', plug: 'Plug cable into', rocks: 'Shoot asteroids', fix: 'Attach the' };
 function addCard(k) {
   const c = el('div', `card ${k.source === 'gold' ? 'bonus' : 'must'}`), s = el('small', '', NAME[k.kind]), w = el('div', 'want'), bar = el('div', 'bar'), i = el('i');
-  s.append(el('em', '', k.source === 'gold' ? '+ attack' : HOW[k.kind]));
+  s.append(el('em', '', k.source === 'gold' ? (round.story ? '+ help' : '+ attack') : HOW[k.kind]));
   if (k.kind === 'switches') { const g = el('div', 'sw'); for (let n = 0; n < 4; n++) g.append(el('i', k.want >> n & 1 ? 'on' : '')); w.append(g); }
   else if (k.kind === 'seq') { w.classList.add('dots'); if (k.want.length > 3) c.classList.add('busy'); for (const q of k.want) { const d = el('span', 'dot', SEQ[q].mark); d.style.background = SEQ[q].css; w.append(d); } }
   else if (k.kind === 'fix') { w.classList.add('word'); w.textContent = PARTS[k.control]; }
@@ -77,17 +78,21 @@ function begin(rivals, opts) {
   if (round) stopRound();
   endRest(); wake(); engineHum(0.5);
   round = { rivals: new Map(rivals.map(r => [r.id, { ...r, alive: true, lives: LIVES, t: 0, n: 0, u: 1, sent: 0, ready: 0 }])), color: PAPER, ...opts, count: 3.4, over: false, death: 0, target: null };
-  engine = opts.practice ? new Practice(opts.practice, event) : new Engine(event); if (opts.practice) { body.dataset.practice = opts.practice; round.count = 0.5; } view.setRivals([...round.rivals.values()]); view.off = false; view.fx = {}; view.danger = 0; body.classList.remove('dead', 'glitch'); $('fog').className = '';
+  view.place(opts.story?.place); $('stop').textContent = opts.story ? 'Leave' : 'Finish'; if (opts.story) body.dataset.story = '';
+  engine = opts.story ? new Story(opts.story, opts.ease, event) : opts.practice ? new Practice(opts.practice, event) : new Engine(event); if (opts.practice) { body.dataset.practice = opts.practice; round.count = 0.5; } view.setRivals(opts.story?.ship ? [{ id: 'knock', color: '#45c4b0' }] : [...round.rivals.values()]); view.off = false; view.fx = {}; view.danger = 0; body.classList.remove('dead', 'glitch'); $('fog').className = '';
   $('cards').replaceChildren(); cards.clear(); view.clear(); $('cracks').replaceChildren(); $('cracks').style.opacity = ''; paintLives(); paintRivals(); paintClock(); paintTip(); show('play'); last = performance.now();
   try { navigator.wakeLock?.request('screen').then(l => { round ? round.lock = l : l.release(); }, () => {}); } catch { /* not supported */ }
 }
-function stopRound() { endRest(); delete body.dataset.practice; view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
+function stopRound() { endRest(); delete body.dataset.practice; delete body.dataset.story; $('say').className = ''; view.release(); view.live = false; view.clear(); round?.lock?.release().catch(() => {}); round = null; engine = null; $('count').textContent = ''; engineHum(0); view.fx = {}; view.danger = 0; view.speed = 14; body.classList.remove('glitch'); $('fog').className = ''; }
 
 function event(type, k) {
   if (type === 'task' && k.kind === 'fix') { addCard(k); view.addPart(k); view.shake = Math.max(view.shake, 0.6); sfx.snap(); buzz(30); }
   else if (type === 'task') { addCard(k); if (k.control === 'rocks') view.addRocks(k); k.source === 'gold' ? sfx.gold() : k.source === 'normal' && sfx.task(); }
   if (type === 'done' || type === 'gone') { dropCard(k, type === 'done' ? 'ok' : 'lost'); view.ring(k.control); if (k.control === 'rocks') view.dropRocks(k); if (k.kind === 'fix') view.dropPart(k, type === 'done'); }
-  if (type === 'done') { sfx.done(); buzz(25); if (k.source === 'gold') attack(k.attack); }
+  if (type === 'done') { sfx.done(); buzz(25); if (k.source === 'gold' && !round.story) attack(k.attack); }
+  if (type === 'gift') { sfx.gold(); paintLives(); note(k ? 'A life back' : 'More time', 'good'); }
+  if (type === 'beat') say(k[1], k[2]);
+  if (type === 'arrived') arrived();
   if (type === 'wrong') { sfx.wrong(); cards.get(k)?.c.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 160 }); }
   if (type === 'fx') { view.fx[k] = true; if (k === 'fog') $('fog').className = 'on'; if (k === 'glitch') body.classList.add('glitch'); }
   if (type === 'fxend') { delete view.fx[k]; if (k === 'fog') $('fog').className = ''; if (k === 'glitch') body.classList.remove('glitch'); }
@@ -155,7 +160,8 @@ function paintRest() {
   if (say !== round.said) $('restnote').textContent = round.said = say;
 }
 function paintClock() {
-  const e = engine, learn = e.mode === 'learn', a = learn ? 'Task' : e.mode ? 'In a row' : 'Round ' + e.round, b = learn ? `${Math.min(LESSONS.length, (e.step >> 1) + 1)}/${LESSONS.length}` : String(e.mode ? e.row : Math.max(0, Math.min(99, Math.ceil(e.roundLeft))));
+  const e = engine; if (round.story) { const y = e.years(), a = round.story.rate ? `Home +${y} year${y === 1 ? '' : 's'}` : 'Tasks', b = `${Math.min(e.done, e.ch.goal)}/${e.ch.goal}`; if ($('roundno').textContent !== a) $('roundno').textContent = a; if ($('left').textContent !== b) $('left').textContent = b; return; }
+  const learn = e.mode === 'learn', a = learn ? 'Task' : e.mode ? 'In a row' : 'Round ' + e.round, b = learn ? `${Math.min(LESSONS.length, (e.step >> 1) + 1)}/${LESSONS.length}` : String(e.mode ? e.row : Math.max(0, Math.min(99, Math.ceil(e.roundLeft))));
   if ($('roundno').textContent !== a) $('roundno').textContent = a; if ($('left').textContent !== b) $('left').textContent = b;
 }
 
@@ -187,10 +193,11 @@ function hurt() {
   paintLives(); $('lives').children[engine.lives].classList.add('now'); view.shake = 1.5; sfx.hurt(); buzz([120, 50, 120]); flash(MUST, 0.6); crack(0.4);
   note(engine.lives === 1 ? 'Last life' : engine.lives + ' lives left', 'bad'); tell();
 }
-function tell() { if (round.bot || round.practice) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1), w: engine.round }); }
+function tell() { if (round.bot || round.practice || round.story) return; const l = engine.load(); round.say = performance.now() + 500; room?.send('st', { r: round.id, n: l.n, u: +l.u.toFixed(2), l: engine.lives, t: +engine.t.toFixed(1), w: engine.round }); }
 function die(k) {
   paintLives(); round.death = engine.t; round.killer = k; view.release(); view.live = false; view.fx = {}; $('fog').className = ''; body.classList.remove('glitch'); view.shake = 2.2; view.off = true; view.danger = 0; view.speed = 3; sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); $('cracks').replaceChildren(); crack(0.85); body.classList.add('dead'); engineHum(0);
   if (!round.bot) room?.send('dead', { r: round.id, t: engine.t }, true);
+  if (round.story) return failed();
   settle();
 }
 function crack(strong) {
@@ -249,7 +256,7 @@ function step(now) {
   let dt = Math.max(0, (now - last) / 1000); last = now;
   if (!round) return dt;
   // Practice waits while the game is not on the screen.
-  if (round.practice) dt = document.hidden ? 0 : Math.min(dt, 0.25);
+  if (round.practice || round.story) dt = document.hidden ? 0 : Math.min(dt, 0.25);
   if (round.count > 0) {
     const a = Math.ceil(round.count - 0.4); round.count -= dt; const b = Math.ceil(round.count - 0.4);
     if (a !== b || !$('count').textContent) { $('count').textContent = b > 0 ? b : 'Go'; sfx.count(b <= 0); }
@@ -292,6 +299,7 @@ function solo(l) {
 const DRAW = {
   learn: '<path d="M12 6.500C10 5 7 4.500 3 4.500v13c4 0 7 .5 9 2 2-1.500 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.500v13"/>',
   one: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>', home: '<path d="M3 11.500L12 4l9 7.500M6 10v10h12V10"/>', friend: '<path d="M12 20C6 15.500 3 12.500 3 9a4.500 4.500 0 019-1 4.500 4.500 0 019 1c0 3.500-3 6.500-9 11z"/>',
   all: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
 };
 const drawn = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DRAW[k]}</svg>`;
@@ -320,12 +328,65 @@ function paintTip() {
 }
 function report() {
   const e = engine, most = [...new Set(Object.keys(e.misses).sort((a, b) => e.misses[b] - e.misses[a]).map(k => NAME[k]))].slice(0, 3);
-  stopRound(); $('cards').replaceChildren(); cards.clear(); for (const c in view.rings) view.ring(c);
+  stopRound(); clearBoard();
   if (!e.done && !e.missed) { askPractice(); return; }
   $('reporttitle').textContent = e.over ? 'Well done' : 'Practice over';
   $('reportwhy').textContent = (e.over ? 'You did every task in time. ' : '') + (most.length ? `Missed most: ${most.join(', ')}.` : 'You missed nothing.');
   $('p-done').textContent = e.done; $('p-missed').textContent = e.missed; $('p-row').textContent = e.bestRow;
   if (e.over) sfx.win(); show('report');
+}
+
+// ---- the campaign ----
+const clearBoard = () => { $('cards').replaceChildren(); cards.clear(); for (const c in view.rings) view.ring(c); };
+// at: the furthest chapter reached (7 = the choice). y4, y7: the years lost at home. ends: endings seen.
+const saga = { at: 0, y4: 12, y7: 30, ends: [], ...(() => { try { return JSON.parse(store.get('Story')) || {}; } catch { return {}; } })() }, LAST = CHAPTERS.length;
+const keep = () => store.set('Story', JSON.stringify(saga));
+let fails = 0, pageNo = 0, sayEnd = 0;
+const digit = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="20" text-anchor="middle" font-size="23" font-weight="800" fill="currentColor">${n}</text></svg>`;
+function campaign() {
+  if (!saga.at) return chapter(0);
+  ask('The Long Night', saga.ends.length ? 'You have seen ' + (saga.ends.length > 1 ? 'both endings.' : 'one of two endings.') : '', 'saga', [
+    ['go', drawn('play'), 'Go on', `Chapter ${saga.at + 1}: ${(CHAPTERS[saga.at] || CHOICE).name}`, () => chapter(saga.at)],
+    ['list', drawn('learn'), 'Pick a chapter', 'Fly one of them again', () => ask('Chapters', '', 'chapter', [...CHAPTERS, CHOICE].slice(0, saga.at + 1).map((c, i) => [i, digit(i + 1), c.name, '', chapter]))]]);
+}
+function say(who, text) { const s = $('say'); s.replaceChildren(el('b', '', who), text); s.className = 'show'; clearTimeout(sayEnd); sayEnd = setTimeout(() => s.className = '', 4200); sfx.say(who); }
+// Pages of the story, one at a time. then: what the last button does. pick: big choices in place of that button.
+function tale({ head, name, place, pages, last, then, skip, onskip, late, pick }) {
+  let i = 0; closeHall(); wake(); view.place(place); view.setRivals([]); view.off = false; body.classList.remove('dead'); $('cracks').replaceChildren();
+  $('talehead').textContent = head; $('talename').textContent = name;
+  const paint = () => {
+    const [who, text] = pages[i], end = i === pages.length - 1, t = $('taletext'), choose = end && pick; $('talewho').textContent = who; $('talewho').dataset.who = who; t.textContent = fill(text, saga); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+    $('talepick').replaceChildren(...(choose ? pick.map(([svg, n, h, act]) => option(svg, n, h, act)) : [])); $('talenext').hidden = !!choose; $('talenext').textContent = end ? last : 'Next';
+    $('taleskip').hidden = !skip || (end && !onskip) || (late && !end); $('taleskip').textContent = skip || ''; sfx.chord(pageNo++); sfx.say(who); if (/knock(s|ed)? (on|back)/i.test(text)) sfx.knock(); $('tale').scrollTop = 0;
+  };
+  $('talenext').onclick = () => { sfx.click(); if (i < pages.length - 1) { i++; paint(); } else then(); };
+  $('taleskip').onclick = () => { if (onskip) onskip(); else { i = pages.length - 1; paint(); } };
+  paint(); show('tale');
+}
+function chapter(i) {
+  fails = 0; const c = CHAPTERS[i], head = `Chapter ${i + 1} of ${LAST + 1}`;
+  if (c) return tale({ head, name: c.name, place: c.place, pages: c.before, last: 'Fly', skip: 'Skip', onskip: () => fly(c, i), then: () => fly(c, i) });
+  tale({ head, name: CHOICE.name, place: CHOICE.place, pages: [...CHOICE.before, ['', CHOICE.ask]], skip: 'Skip', pick: Object.entries(ENDS).map(([key, e]) => [drawn(key), e.pick, e.hint, () => { sfx.gold(); tale({ head, name: e.name, place: e.place, pages: e.before, last: 'Fly', then: () => fly(e, key) }); }]) });
+}
+function fly(c, at) { wake(); begin([], { story: c, at, ease: 1 + Math.min(1.2, fails * 0.3) }); }
+function arrived() {
+  const q = round, { story: c, at } = q, y = engine.years(); view.release(); view.live = false; view.danger = 0; view.speed = 90; sfx.win(); note('You made it', 'good');
+  if (c.rate) saga[at === 3 ? 'y4' : 'y7'] = Math.max(c.years[0], y);
+  if (at in CHAPTERS) saga.at = Math.max(saga.at, at + 1); else if (!saga.ends.includes(at)) saga.ends.push(at);
+  keep();
+  setTimeout(() => {
+    if (round !== q) return; stopRound(); clearBoard();
+    if (at in CHAPTERS) return tale({ head: `Chapter ${at + 1} of ${LAST + 1}`, name: c.name, place: c.place, pages: c.after, last: 'Next chapter', then: () => chapter(at + 1), skip: 'Main menu', onskip: () => show('menu') });
+    const other = Object.keys(ENDS).find(k => k !== at);
+    tale({ head: 'The Long Night', name: 'The end', place: c.bright, pages: c.after, last: 'Main menu', then: () => show('menu'), skip: saga.ends.includes(other) ? '' : 'Go back and choose differently', late: true, onskip: () => chapter(LAST) });
+  }, 1500);
+}
+function failed() {
+  const q = round, { story: c, at } = q; fails++;
+  setTimeout(() => {
+    if (round !== q) return; stopRound(); clearBoard();
+    tale({ head: 'The ship went dark', name: c.name, place: c.place, pages: [['Tobi', 'I woke the ship up again, and I will slow things down a little for you. Once more?']], last: 'Try again', then: () => fly(c, at), skip: 'Main menu', onskip: () => show('menu') });
+  }, 1900);
 }
 
 // ---- rooms ----
@@ -427,8 +488,8 @@ $('create').onclick = () => { full(); enter(newCode(), true); };
 $('find').onclick = () => { full(); search(); };
 $('stopsearch').onclick = stopSearch;
 $('joinform').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 5) { $('code').value = ''; $('code').placeholder = '5 digits'; $('code').focus(); return; } full(); enter(c, false); };
-$('practice').onclick = askPractice; $('computer').onclick = askLevel; $('more').onclick = askPractice;
-$('chooseback').onclick = $('reporthome').onclick = () => show('menu'); $('stop').onclick = () => { if (round?.practice && !engine.over) report(); };
+$('campaign').onclick = () => { full(); campaign(); }; $('practice').onclick = askPractice; $('computer').onclick = askLevel; $('more').onclick = askPractice;
+$('chooseback').onclick = $('reporthome').onclick = () => show('menu'); $('stop').onclick = () => { if (round?.story) { stopRound(); clearBoard(); show('menu'); return; } if (round?.practice && !engine.over) report(); };
 $('share').onclick = async () => {
   const web = location.protocol === 'https:', url = location.origin + location.pathname + location.search + '#' + room.code, text = `Fly against me in Overload. Room ${room.code}`;
   try { if (web && navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Overload', text, url }); else { await navigator.clipboard.writeText(web ? url : room.code); $('share').textContent = 'Copied'; setTimeout(() => $('share').textContent = 'Invite a friend', 1500); } } catch { /* closed by the player */ }

@@ -103,6 +103,37 @@ export class Cockpit {
         vec3 c=vec3(.012,.018,.045)+vec3(.05,.12,.3)*smoothstep(.45,.85,a)+vec3(.32,.1,.07)*smoothstep(.55,.9,b)*.7;c+=(h(d*913.)-.5)*.008;gl_FragColor=vec4(pow(c,vec3(.8)),1.);}` })); dome.renderOrder = -1; this.scene.add(dome);
     const skin = paper(512, 256, (c, w, h) => { for (let y = 0; y < h; y++) { const s = Math.sin(y * 0.09) + Math.sin(y * 0.23 + 1) * 0.6; c.fillStyle = `hsl(${22 + s * 9},${46 + s * 8}%,${42 + s * 11}%)`; c.fillRect(0, y, w, 1); } c.fillStyle = 'rgba(120,45,20,.5)'; c.beginPath(); c.ellipse(130, 160, 34, 13, 0, 0, 7); c.fill(); });
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', 1, 0, { map: skin })); this.planet.rotation.z = 0.35; this.scene.add(this.planet);
+    // The other places of the campaign: worlds with a skin of their own, and suns, the door and the dark star, drawn on a flat square.
+    const world = (sea, land, snow) => paper(512, 256, (c, w, h) => { c.fillStyle = sea; c.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = Math.random() * w, y = h * (0.12 + Math.random() * 0.76); c.fillStyle = i % 3 ? land : snow; c.globalAlpha = 0.55; for (const o of [-w, 0, w]) { c.beginPath(); c.ellipse(x + o, y, 14 + Math.random() * 46, 3 + Math.random() * (i % 3 ? 13 : 4), Math.random() * 0.6 - 0.3, 0, 7); c.fill(); } } c.globalAlpha = 1; c.fillStyle = snow; c.fillRect(0, 0, w, 26); c.fillRect(0, h - 26, w, 26); });
+    this.skins = { gas: skin, earth: world('#1f5f9c', '#5c8a4e', '#eef4f8'), sea: world('#17708c', '#2b93a8', '#cfeef2') };
+    this.wonderMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 }, t: { value: 0 }, moss: { value: 0 }, col: { value: new THREE.Color() } },
+      vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 p;uniform float k,t,moss;uniform vec3 col;
+        float h(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5);}
+        float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        float fbm(vec2 v){return n(v)*.55+n(v*2.3+3.)*.3+n(v*5.1+9.)*.15;}
+        void main(){float r=length(p);vec3 c=vec3(0.);float a=0.;
+          if(k<1.5){float e=smoothstep(.5,.485,r),g=exp(-max(0.,r-.48)*7.)*smoothstep(1.,.6,r)*(1.-moss*.55);vec2 s=p/(1.+.6*sqrt(max(0.,.26-r*r)));
+            float f=fbm(s*7.+t*.05);c=mix(col,vec3(1.,.97,.85),.35+.45*f*(1.-r));float m=smoothstep(.62-moss*.42,.68-moss*.3,fbm(s*4.5+20.))*step(.01,moss);c=mix(c*(1.-moss*.35),vec3(.05,.07,.045)+col*.06,m);
+            c=mix(col*g,c,e);a=max(e,g*.9);}
+          else if(k<2.5){float ang=atan(p.y,p.x),d=length(vec2(p.x,p.y*5.5)),st=.55+.6*n(vec2(d*26.,sin(ang-t*.3)*2.+5.));
+            float disc=smoothstep(.33,.42,d)*smoothstep(.98,.55,d)*st,halo=smoothstep(.3,.335,r)*smoothstep(.47,.35,r)*(.65+.35*n(vec2(r*40.,sin(ang+t*.2)*3.+5.)));
+            float hole=smoothstep(.325,.31,r),front=step(p.y,.0);float l=halo*(1.-hole)+disc*max(front,1.-hole);l*=1.-.35*p.x;
+            c=mix(vec3(1.,.42,.12),vec3(1.,.93,.78),clamp(l*.75,0.,1.))*l*1.35;a=clamp(max(hole,l),0.,1.);}
+          else{float e=smoothstep(.6,.585,r),z=sqrt(max(0.,.36-r*r)),ang=atan(p.y,p.x);vec2 s=p/(z+.16);float q0=ang+r*5.-t*.25,sw=fbm(vec2(cos(q0),sin(q0))*1.7+r*3.+t*.1+7.);
+            vec2 q=floor(s*9.);float star=step(.93,h(q))*smoothstep(.32,.0,length(fract(s*9.)-.5));c=mix(vec3(.05,.08,.25),vec3(.45,.35,.85),sw*sw*1.6)+vec3(.9,.95,1.)*star;
+            float rim=smoothstep(.42,.6,r);c+=vec3(.55,.8,1.)*rim*rim*1.1;float g=exp(-max(0.,r-.59)*11.)*smoothstep(1.,.7,r);c=mix(vec3(.5,.75,1.)*g,c,e);a=max(e,g*.8);}
+          gl_FragColor=vec4(c,a);}` });
+    this.wonder = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.wonderMat); this.wonder.visible = false; this.scene.add(this.wonder); this.spot3();
+  }
+
+  // Where the ship is. Without a name: the usual sky.
+  place(name) { if (this.where === name) return; this.where = name; this.spot3(); }
+  spot3() {
+    const P = { earth: { skin: 'earth', x: 0.35, y: 0.42, s: 1.5 }, sea: { skin: 'sea', x: -0.1, y: 0.1, s: 2.1 }, door: { k: 3, s: 1.75 }, hole: { k: 2, s: 2.3 }, lantern: { k: 1, col: '#ffd27a', s: 1.25, x: 0.35 }, close: { k: 1, col: '#ffc35c', s: 3.6, x: 0.1, y: 0.55 }, sun: { k: 1, col: '#ff5a26', moss: 1, s: 2 }, dawn: { k: 1, col: '#ffcf66', s: 2.3 } }[this.where] || {};
+    const tall = this.tall, unit = tall ? 62 : 74, U = this.wonderMat.uniforms; this.wonder.visible = !!P.k; this.planet.visible = !P.k;
+    this.planet.material.map = this.skins[P.skin || 'gas']; this.planet.position.copy(this.at(P.x ?? (tall ? 0.55 : 0.66), P.y ?? 0.72, 380)); this.planet.scale.setScalar(unit * (P.s || 1));
+    if (P.k) { U.k.value = P.k; U.moss.value = P.moss || 0; if (P.col) U.col.value.set(P.col); this.wonder.position.copy(this.at(P.x ?? 0, P.y ?? 0.52, 380)); this.wonder.scale.setScalar(unit * P.s); }
   }
 
   console() {
@@ -209,7 +240,7 @@ export class Cockpit {
     const sc = this.key.shadow.camera, R = Math.max(W, H) * 0.62; Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 16 }); sc.updateProjectionMatrix();
     this.alarm.position.copy(mid).add(new THREE.Vector3(0, 2.4, 1.5));
     this.limit = limit; this.W = W; this.H = H; this.d = d;
-    this.planet.position.copy(this.at(tall ? 0.55 : 0.66, 0.72, 380)); this.planet.scale.setScalar(tall ? 62 : 74);
+    this.spot3();
     this.dirty = 3;
   }
   // a place in the world by its place on the screen
@@ -307,7 +338,8 @@ export class Cockpit {
         const e = 1 - Math.exp(-dt * 5), x = -0.4 + q.lane * 0.27 + Math.sin(q.t * 0.8 + s) * 0.13;
         // between the cards and the console, whole; when that is too narrow, in the middle
         const half = LOOSE[q.kind][0] * LOOSE[q.kind][1] / q.deep / tan, hi = this.top - half - 0.02, lo = this.limit + half * 0.8 + (this.floor || 0), y = hi > lo ? lo + (0.5 + 0.5 * Math.sin(q.t * 1.1 + s * 2)) * (hi - lo) : (this.top + this.limit) / 2;
-        q.x += (Math.max(x, (this.left ?? -1) + half / this.cam.aspect + 0.03) - q.x) * e;      // left: where a button ends that would hide it q.y += (y - q.y) * e;
+        q.x += (Math.max(x, (this.left ?? -1) + half / this.cam.aspect + 0.03) - q.x) * e;      // left: where a button ends that would hide it
+        q.y += (y - q.y) * e;
       }
       q.o.position.copy(this.at(q.x, q.y, D)); q.o.scale.setScalar(D / q.deep * LOOSE[q.kind][0] * (q.held ? 1.12 : 1));
       if (q.held) q.o.quaternion.slerp(this.panel.quaternion, 1 - Math.exp(-dt * 12)); else q.o.rotateOnAxis(q.axis, dt * q.spin);
@@ -375,7 +407,7 @@ export class Cockpit {
     for (const o of [M.knob, M.throttle, M.slider, M.wheel, M.button, ...M.sw.map(x => x.lever), ...M.seq.map(x => x.cap)]) if (o.scale.x > 1) { o.scale.setScalar(Math.max(1, o.scale.x - dt * 2.4)); moved = true; }
     if (moved) this.r.shadowMap.needsUpdate = true;
 
-    this.starMat.uniforms.uT.value = (this.starMat.uniforms.uT.value + this.speed * dt) % 300; this.starMat.uniforms.uL.value = 0.4 + this.speed * 0.07; this.planet.rotation.y += dt * 0.02;
+    this.starMat.uniforms.uT.value = (this.starMat.uniforms.uT.value + this.speed * dt) % 300; this.starMat.uniforms.uL.value = 0.4 + this.speed * 0.07; this.planet.rotation.y += dt * 0.02; this.wonderMat.uniforms.t.value = this.time;
     const mid = (this.limit + this.top) / 2 + 0.03;
     for (const s of this.ships.values()) { s.o.position.copy(this.at(s.slot * 0.8 + Math.sin(T * 0.6 + s.ph) * 0.07, mid + s.up + Math.sin(T * 0.9 + s.ph) * 0.03, (this.tall ? 62 : 48) * s.far)); s.o.rotation.set(0.16 + Math.sin(T * 0.8 + s.ph) * 0.06, -0.55 + Math.sin(T * 0.5 + s.ph) * 0.25, Math.sin(T * 0.6 + s.ph) * 0.16); }
     // rocks stay between the cards and the console, also when more cards come

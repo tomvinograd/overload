@@ -67,3 +67,15 @@ test('length of rounds', () => {
     for (let n = 0; n < 300; n++) { solo.push(fly([new Bot(l)])); const a = new Bot(l, (t, x) => t === 'attack' && c.attacked(x)), c = new Bot(l, (t, x) => t === 'attack' && a.attacked(x)); duel.push(fly([a, c])); }
     console.log(l, 'alone', show(solo), ' duel', show(duel), 'seconds (10% / half / 90%)');
   } });
+
+import { Story } from '../src/engine.js'; import { CHAPTERS, CHOICE, ENDS, fill } from '../src/story.js'; import { flight } from './story-pace.mjs';
+const FLIGHTS = [...CHAPTERS, ...Object.values(ENDS)];
+test('campaign: only the controls of the chapter, the beats in order, and nothing after the end', () => { for (const c of FLIGHTS) for (let n = 0; n < 20; n++) {
+  const said = [], late = []; let over = 0; const e = new Story(c, 1, (t, k) => { if (t === 'task') { assert(c.kit.includes(k.control), k.control); assert(c.breaks || !k.fix); assert(c.help || k.source !== 'gold'); if (over) late.push(k); } if (t === 'beat') said.push(k); if (t === 'arrived') over++; });
+  for (let i = 0; i < 9000 && !over; i++) { e.tick(0.04); if (i % 40 === 0 && e.tasks.length) e.finish(e.tasks[0]); } for (let i = 0; i < 200; i++) e.tick(0.04);
+  assert.equal(over, 1); assert(!late.length && !e.tasks.length && !e.dead && !Object.keys(e.fx).length); assert.deepEqual(said, c.beats.slice(0, said.length)); assert(said.length >= c.beats.length - 1, c.name + said.length); } });
+test('campaign: help gives a life back, or full time; a failed try makes the next one easier', () => {
+  const c = CHAPTERS[4], e = new Story(c, 1); e.nextSpawn = e.nextGold = e.nextBreak = 1e9; e.lives = 1; e.finish(e.make('knob', 'gold', { attack: 'jam' })); assert.equal(e.lives, 2); e.lives = 3;
+  const k = e.make('plug', 'normal'); k.left = 0.5; e.finish(e.make('knob', 'gold', { attack: 'jam' })); assert.equal(e.lives, 3); assert.equal(k.left, k.total);
+  const wins = ease => Array.from({ length: 150 }, () => flight(ENDS.home, 2.45, ease)).filter(x => x.won).length; const most = wins(2.2); assert(most > 110 && most > wins(1), String(most)); });
+test('campaign: every page can be told', () => { for (const c of [...FLIGHTS, CHOICE]) for (const [, t] of [...c.before, ...(c.after || [])]) { const s = fill(t, { y4: 11, y7: 30 }); assert(!/[{}]|undefined/.test(s) && s.length < 190, s); } assert.match(fill('{age7}', { y4: 11, y7: 30 }), /54/); });

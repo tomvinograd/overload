@@ -25,6 +25,7 @@
 </div>
 <div id="tip"><b></b><span></span></div>
 <button id="stop">Finish</button>
+<p id="say" role="status"></p>
 <div id="note" role="status"></div>
 <div id="count"></div>
 <button id="mute" class="round" aria-label="Sound"></button>
@@ -36,7 +37,7 @@
   <label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false" dir="auto"></label>
   <div class="duo"><p id="seeking" role="status"></p><button id="find" class="big">Find a rival</button><button id="create">Open a room</button></div>
   <form id="joinform"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Room number" aria-label="Room number" autocomplete="off"><button>Join</button></form>
-  <div class="solo"><span>Single player</span><div><button id="practice">Practice</button><button id="computer">Play the computer</button></div></div>
+  <div class="solo"><span>Single player</span><div><button id="campaign">Campaign: The Long Night</button><button id="practice">Practice</button><button id="computer">Play the computer</button></div></div>
   <button id="install" hidden>Install the game</button>
   <p id="installhelp" class="lead"></p>
   <ul class="legend"><li><i class="sign"></i><span><b>Must do.</b> Miss it and you lose a life.</span></li><li class="bonus"><i class="sign"></i><span><b>Optional.</b> Do it to attack a rival. Skipping is free.</span></li></ul>
@@ -47,6 +48,15 @@
   <p id="choosewhy" class="lead"></p>
   <div id="choices"></div>
   <button id="chooseback" class="quiet">Main menu</button>
+</main>
+
+<main id="tale" class="sheet">
+  <p id="talehead" class="lead"></p>
+  <h1 id="talename"></h1>
+  <div id="talebody"><b id="talewho"></b><p id="taletext" aria-live="polite"></p></div>
+  <div id="talepick"></div>
+  <button id="talenext" class="big"></button>
+  <button id="taleskip" class="quiet"></button>
 </main>
 
 <main id="report" class="sheet">

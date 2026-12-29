@@ -21,6 +21,10 @@ function hiss(len, freq, { to = freq, vol = 0.3, at = 0, type = 'bandpass', q = 
   if (!ac || muted) return; const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len + 0.02);
 }
+function swell(f, len, vol) {
+  if (!ac || muted) return; const t = ac.currentTime, g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.9); g.gain.linearRampToValueAtTime(0.0001, t + len); g.connect(out);
+  for (const [m, v] of [[1, 1], [2.003, 0.35], [3, 0.12]]) { const o = ac.createOscillator(), a = ac.createGain(); a.gain.value = v; o.frequency.value = f * m; o.connect(a).connect(g); o.start(t); o.stop(t + len); }
+}
 export const sfx = {
   click() { hiss(0.035, 2600, { vol: 0.35, q: 2 }); tone(190, 0.04, { type: 'triangle', vol: 0.2 }); },
   color(i) { tone([262, 330, 392, 523][i], 0.16, { type: 'triangle', vol: 0.28 }); },
@@ -37,6 +41,10 @@ export const sfx = {
   clunk() { tone(130, 0.14, { to: 60, type: 'sine', vol: 0.6 }); hiss(0.06, 1800, { vol: 0.5, q: 2 }); },
   hurt() { hiss(0.8, 700, { to: 50, vol: 0.9, type: 'lowpass' }); tone(200, 0.5, { to: 45, type: 'sawtooth', vol: 0.25 }); [0.25, 0.45].forEach(a => tone(520, 0.14, { to: 390, vol: 0.11, at: a })); },
   rest() { [523, 659, 784].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.2, at: i * 0.09 })); hiss(1.4, 300, { to: 2600, vol: 0.25 }); },
+  // A slow organ under the story; every page is the next chord.
+  chord(i) { [[110, 220, 262, 330], [87, 175, 262, 349], [131, 196, 262, 392], [98, 196, 247, 392]][i % 4].forEach((f, n) => swell(f, 5, n ? 0.05 : 0.11)); },
+  knock() { [0, 0.22, 0.44].forEach(at => { tone(170, 0.1, { to: 70, type: 'sine', vol: 0.5, at }); hiss(0.04, 900, { vol: 0.3, at }); }); },
+  say(who) { const f = { Tobi: [660, 550], Knock: [262, 392], Maya: [523, 587] }[who]; if (f) f.forEach((q, i) => tone(q, 0.09, { type: 'triangle', vol: 0.12, at: i * 0.09 })); },
   round() { tone(440, 0.12, { vol: 0.1 }); tone(880, 0.3, { vol: 0.1, at: 0.12 }); },
   tick(u) { tone(u ? 1250 : 1000, 0.035, { vol: 0.09 }); },
   beat(v) { tone(74, 0.16, { to: 38, type: 'sine', vol: v }); },

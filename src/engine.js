@@ -170,6 +170,7 @@ export class Engine {
         else { this.miss(k); if (this.dead) return; }
       }
     }
+    if (this.over) return;
     this.unload();
     const p = pace(this.t);
     if ((this.nextSpawn -= dt) <= 0) {
@@ -258,6 +259,32 @@ export class Practice extends Engine {
     if (this.mode === 'all') { super.tick(dt); return; }
     const t = this.t; this.nextSpawn = this.nextBreak = this.nextGold = 1e9; super.tick(dt); this.t = t;
     if (!this.over && !this.tasks.length && (this.mode === 'learn' || this.only) && (this.gap -= dt) <= 0) this.give();
+  }
+}
+
+// One flight of the campaign (see story.js): only some of the controls, no rounds, and it ends when enough tasks are done.
+// Optional tasks are help: a lost life comes back, or every task gets its full time again. ease: more time after failed tries.
+export class Story extends Engine {
+  constructor(ch, ease, on, rnd) {
+    super(on, rnd); this.ch = ch; this.ease = ease; this.t = ch.from; this.flown = 0; this.over = false; this.beat = 0; this.quiet = 0;
+    this.roundLeft = Infinity; this.nextBreak = ch.breaks ? 6 : Infinity; this.plan = ch.help ? DEFAULT_ATTACK : null; this.nextGold = ch.help ? 5 : Infinity;
+  }
+  free() { return super.free().filter(c => this.ch.kit.includes(c)); }
+  pick(among) { const love = this.ch.love; return !among && love && love !== this.last && !this.busy(love) && this.rnd() < 0.5 ? love : super.pick(among); }
+  make(...a) { const k = super.make(...a); k.left = k.total *= this.ease; return k; }
+  years() { const { rate, years } = this.ch; return rate ? Math.round(Math.min(years[1], this.flown * rate)) : 0; }
+  finish(k) {
+    if (this.over) return;
+    super.finish(k);
+    if (k.source === 'gold') { const life = this.lives < LIVES; if (life) this.lives++; else for (const o of this.tasks) o.left = o.total; this.on('gift', life); }
+    if (this.done >= this.ch.goal) { this.over = true; for (const o of [...this.tasks]) this.drop(o); for (const f in this.fx) { delete this.fx[f]; this.on('fxend', f); } this.on('arrived'); }
+  }
+  miss(k) { if (!this.over) super.miss(k); }
+  tick(dt) {
+    if (this.over || this.dead) return;
+    this.flown += dt; const b = this.ch.beats[this.beat];
+    if ((this.quiet -= dt) <= 0 && b && this.done >= b[0]) { this.beat++; this.quiet = 3.6; if (b[3]) { this.fx[b[3]] = FX_SECONDS; this.on('fx', b[3]); } this.on('beat', b); }
+    super.tick(dt);
   }
 }
 

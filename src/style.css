@@ -8,7 +8,7 @@ button{cursor:pointer;touch-action:manipulation}
 h1{font:700 clamp(64px,17vmin,120px)/.8 Karantina,Rubik,sans-serif;text-transform:uppercase;color:var(--paper)}
 
 .sheet{position:fixed;inset:0;margin:auto;width:min(420px,100vw - 24px);height:max-content;max-height:calc(100dvh - 16px);overflow:auto;padding:22px 24px;display:none;flex-direction:column;gap:14px;background:#16171cf2;border-radius:10px;touch-action:pan-y}
-[data-screen=menu] #menu,[data-screen=search] #search,[data-screen=lobby] #lobby,[data-screen=result] #result,[data-screen=choose] #choose,[data-screen=report] #report{display:flex}
+[data-screen=menu] #menu,[data-screen=search] #search,[data-screen=lobby] #lobby,[data-screen=result] #result,[data-screen=choose] #choose,[data-screen=report] #report,[data-screen=tale] #tale{display:flex}
 [data-rest] #rest{display:flex}[data-rest] #cards,[data-rest] #rivals,[data-rest] #clock,[data-rest] #lives,[data-rest] #mute,[data-rest] #note{visibility:hidden}
 #rest{z-index:4;width:min(460px,100vw - 20px);padding:20px;gap:14px;background:#16171c}
 #rest .top{display:flex;justify-content:space-between;align-items:flex-end}#rest h1{font-size:clamp(56px,16vmin,84px)}#restsec{font:800 34px/1 Rubik;color:#c3bba8;font-variant-numeric:tabular-nums}
@@ -38,6 +38,14 @@ form{display:flex;gap:8px}form button{flex:none;min-width:92px}
 #tip,#stop{display:none;position:fixed}[data-screen=play][data-practice] #tip{display:block}[data-screen=play][data-practice] #stop{display:block}[data-practice] #lives,[data-practice] #rivals{display:none}
 #tip{top:calc(78px + var(--safe-t));left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 1px 5px #000,0 0 14px #000}#tip b{display:block;font:800 min(23px,5.6vw)/1.2 Rubik}#tip span{display:block;font-size:16px;margin-top:2px}
 #stop{left:calc(8px + var(--safe-l));bottom:calc(100dvh - var(--sill) + 6px);height:40px;padding:0 16px;background:#16171cd9;font-weight:800;z-index:5}
+/* the campaign: told over the console, with the window free */
+#tale{margin:auto auto 0;bottom:12px;width:min(520px,100vw - 20px);max-height:calc(100dvh - var(--sill) - 4px);background:#16171cf7;gap:12px}
+#tale h1{font-size:clamp(46px,12vmin,72px)}#talebody{min-height:7.2em;font-size:19px;line-height:1.45}#talewho{color:var(--gold);font-weight:800}#talewho[data-who=Knock]{color:#7fe0c8}#talewho[data-who=Maya]{color:#ffb39e}#taletext{animation:page .5s ease-out}
+#talepick{display:grid;gap:10px}#talepick:empty{display:none}
+#say{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:min(560px,100vw - 24px);top:calc(var(--cards,62px) + 8px);padding:5px 12px;border-radius:8px;background:#0b0d14c9;font-size:16px;line-height:1.3;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,top .2s}#say.show{opacity:1}#say b{color:var(--gold);margin-right:7px}
+[data-screen=play][data-story] #stop{display:block}[data-story] .bonus .sign::before{background:#04202e;clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%)}
+#campaign{grid-column:1/-1}
+@keyframes page{from{opacity:0;transform:translateY(8px)}}
 .legend{list-style:none;padding:0;display:grid;gap:5px;font-size:14px;color:#c3bba8}
 .legend li{display:flex;align-items:center;gap:10px}.legend .sign{position:static;width:30px;height:26px;flex:none;border-radius:5px;background-color:var(--must)}.legend .bonus .sign{background-color:var(--bonus)}.legend b{color:var(--paper)}
 #roomcode{font:800 clamp(56px,17vmin,84px)/1 Rubik;letter-spacing:.04em;color:var(--gold);user-select:text;-webkit-user-select:text}
@@ -108,6 +116,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 @media (orientation:portrait){
   #cards{display:grid;grid-template-columns:repeat(2,1fr)}.card{height:54px}
 }
+@media (orientation:portrait) and (max-width:380px){.card{padding-left:27px}#cards .sign{width:21px}[data-practice] .card{padding-left:9px}}
 @media (orientation:portrait) and (max-height:720px){.sheet{padding:14px 20px;gap:10px}h1{font-size:58px}.sheet .big{padding:11px}.sheet button{min-height:44px;padding:9px 14px}.solo{padding-top:10px}}
 @media (orientation:landscape) and (max-height:480px){
   .card{height:46px;padding:3px 7px 7px;flex-basis:132px;gap:4px}.card small{font-size:12px}.card small em{font-size:10px}.card .want{font-size:25px}.card .want.sm{font-size:18px}.card .want.word{font-size:15px}.card .bar{height:5px}#cards .sign{left:5px;top:22px;bottom:auto;width:14px;height:14px;background:none}#cards .sign::before{flex:none;transform:scale(.75)}.card small em{padding-left:13px}[data-practice] .card small em{padding-left:0}
@@ -120,6 +129,9 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
   #rest{gap:9px;padding:14px 20px;width:min(640px,100vw - 24px)}#rest h1{font-size:50px}#restwhy{min-height:0}#picks{grid-template-columns:repeat(3,minmax(0,1fr));min-height:138px}#picks:has(.picked){grid-template-columns:1fr}
   .sheet .option{flex-direction:column;justify-content:center;text-align:center;gap:8px;padding:10px 8px;font-size:19px}.option svg{width:40px;height:40px}.option small{font-size:14px}.picked svg{width:64px;height:64px;margin:0}.picked b{font-size:24px}#rest .foot{min-height:36px}
   #choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-screen=tale] #tale{display:grid;grid-template-columns:1fr 1.5fr;gap:6px 24px;width:min(720px,100vw - 24px);padding:12px 20px;bottom:6px;align-content:start}#tale h1{font-size:44px;line-height:.9}
+  #talehead,#talename{grid-column:1}#talebody{grid-area:1/2/3/3;min-height:92px;font-size:16.500px;line-height:1.35}#taleskip{grid-area:3/1;justify-self:start}#talenext{grid-area:3/2;padding:8px!important;min-height:42px!important}
+  #talepick{grid-column:1/-1;grid-template-columns:1fr 1fr}#tale:has(.option){max-height:calc(100dvh - 12px)}#tale .option{flex-direction:row;min-height:62px;padding:6px 14px;text-align:left}#tale:has(.option) #talebody{min-height:0}
   [data-practice=learn] #cards,[data-practice=one] #cards{justify-content:flex-start}#tip{top:calc(9px + var(--safe-t));left:calc(150px + var(--safe-l));text-align:left}#tip b{font-size:20px}#tip span{font-size:15px;margin:0}
   #clock b{font-size:22px}#lives{bottom:calc(100% - var(--sill) + 52px)}
 }
