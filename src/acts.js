@@ -102,7 +102,7 @@ export class Rope extends Ride {
   constructor(set, ...a) {
     super('rope', set, ...a); this.space = { x: 0, y: 70, z: -999 }; const R = this.rnd; this.stones = []; this.tank = 1; let z = -40, y = 66, side = R() < 0.5 ? 1 : -1; for (let i = 0; z > -set.far - 90; i++) { side = -side; this.stones.push({ x: i ? side * (3 + R() * 11) : 0, y, z, r: 3.6 + R() * 2, look: i % 3, i }); z -= set.gap * (0.88 + R() * 0.24); y = clamp(y + (R() - 0.5) * 20, 58, 78); }
     // Burning stones hang low, where a swing goes through.
-    this.hot = []; for (let i = 3; i < this.stones.length - 1; i += R() < set.calm ? 2 : 1) { const a = this.stones[i], b = this.stones[i + 1], k = 0.3 + R() * 0.5; const x = a.x + (b.x - a.x) * k + (R() < 0.5 ? -1 : 1) * (2 + R() * 6); this.hot.push({ x, X: x, way: 4 + R() * 7, fast: 0.7 + R() * 0.7, from: R() * 6, y: 24 + R() * 26, z: a.z + (b.z - a.z) * k, r: 4 + R() * 2, look: i % 3 }); }
+    this.hot = []; for (let i = 3; i < this.stones.length - 1; i += R() < set.calm ? 2 : 1) { const a = this.stones[i], b = this.stones[i + 1], k = 0.3 + R() * 0.5; const x = a.x + (b.x - a.x) * k + (R() < 0.5 ? -1 : 1) * (2 + R() * 6); this.hot.push({ x, X: x, way: 4 + R() * 7, fast: 0.7 + R() * 0.7, from: R() * 6, y: 24 + R() * 26, z: a.z + (b.z - a.z) * k, r: 5 + R() * 2.5, look: i % 3 }); }
     this.hang(this.stones[0]);
   }
   hang(q) { this.last = q; this.hook = q; Object.assign(this, { x: q.x, y: q.y - 18, z: q.z + 31, L: 36, wait: true, ready: false, tank: 1 }); this.vel = { x: 0, y: 0, z: 0 }; this.yaw = 0; this.pitch = 0.2; }

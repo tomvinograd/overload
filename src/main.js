@@ -506,6 +506,9 @@ function tale({ head, name, place, pages, last, then, skip, onskip, late, pick, 
   $('taleskip').onclick = () => { if (onskip) onskip(); else { i = pages.length - 1; paint(); } };
   paint(); show('tale');
 }
+// Slowly to black, and out of it into something else.
+let fading = false;
+function fade(then) { if (fading) return; fading = true; const f = $('flash'); f.style.background = '#000'; const a = f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-in', fill: 'forwards' }); setTimeout(() => { then(); setTimeout(() => { f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1400, easing: 'ease-out' }); a.cancel(); fading = false; }, 250); }, 920); }
 // A chapter is a list of steps (see plot in story.js). What it is up to is kept, so the game can be closed at any time.
 function chapter(at) { if (at === LAST) saga.end = ''; saga.on = { at, i: 0, lost: 0, missed: 0, skipped: 0 }; take(); }
 // Again from where it was left, with the pages that lead to that step.
@@ -526,6 +529,8 @@ function finish(c, head, name, place) {
   const what = [on.lost && `Lives lost: ${on.lost}.`, on.missed && `${part ? 'Left behind' : 'Rings missed'}: ${on.missed}.`, on.skipped && 'A flight was skipped.'].filter(Boolean).join(' ') || (part ? 'No life lost. Perfect.' : 'No life lost, no ring missed. Perfect.'), more = better ? ' Better than last time!' : n < best ? ` Your best here is ${best} stars.` : n < 3 ? ' Three stars need a clean flight.' : '';
   const chapters = { head, name, place: c.bright || place, pages: [['', what + more]], stars: n };
   if (at < LAST) return tale({ ...chapters, last: 'Next chapter', then: () => chapter(at + 1), skip: 'Main menu', onskip: () => show('menu') });
+  // Part one goes on into part two by itself; whoever already began part two comes back to where that was left.
+  if (!part) { const two = sagas[1], all = endings().every(k => saga.ends.includes(k)); return tale({ ...chapters, pick: [[drawn('star'), 'The story goes on', two.at || two.on ? 'Back to part two' : 'Part two: The Quiet Star', () => { sfx.gold(); fade(() => open(1)); }], ...(all ? [] : [[drawn('play'), 'Choose differently', 'See another ending', () => chapter(LAST)]]), [drawn('home'), 'Main menu', 'All of it is kept', () => show('menu')]] }); }
   tale({ ...chapters, last: 'Main menu', then: () => show('menu'), skip: endings().every(k => saga.ends.includes(k)) ? '' : 'Go back and choose differently', onskip: () => chapter(LAST) });
 }
 // After every crash the flight is a little easier, and after the second one it can be skipped.

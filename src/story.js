@@ -151,11 +151,14 @@ export function eased(t, tries) {
   if (t.kind === 'dark') return { ...f, air: f.air / k ** 1.5 };
   if (t.kind === 'launch') return { ...f, wide: f.wide / k ** 0.7, bend: f.bend * k, wind: f.wind * k };
   if (t.kind === 'tunnel') return { ...f, speed: f.speed * k ** 0.5, bend: f.bend * k, gap: f.gap / k ** 0.5, hole: f.hole / k ** 0.7, tight: f.tight * k };
-  if (['sling', 'beam', 'rope', 'land', 'tail', 'song'].includes(t.kind)) return { sling: { ...f, throws: f.throws + tries * 2, show: f.show + tries * 0.5, room: f.room + tries * 0.12, quick: f.quick / k ** 0.8 }, beam: { ...f, help: f.help / (1 + tries), spare: f.spare + tries * 2 }, rope: { ...f, gap: f.gap * k ** 0.4, pull: f.pull * k ** 0.5, far: f.far * 0.94 ** tries, grip: f.grip / k ** 0.5, calm: f.calm + tries * 0.25 }, land: { ...f, wind: f.wind * k, every: f.every / k ** 0.5, soft: f.soft / k ** 0.7, fuel: f.fuel / k }, tail: { ...f, need: f.need - tries * 5, speed: f.speed * k ** 0.7, rocks: f.rocks / k ** 1.6 }, song: { ...f, beat: f.beat / k ** 0.8, room: f.room / k ** 1.5, cost: f.cost * k ** 2.5 } }[t.kind];
-  if (t.kind === 'herd') return { ...f, speed: f.speed * k ** 0.5, reach: f.reach / k ** 0.7, spare: f.spare + tries };
+  if (['sling', 'beam', 'rope', 'land', 'tail', 'song'].includes(t.kind)) return again(f, tries)[t.kind];
+  if (t.kind === 'herd') return { ...f, speed: f.speed * k ** 0.3, reach: f.reach / k ** 0.4, spare: f.spare + tries };
   const rings = Math.max(4, f.rings - tries);   // shorter by one ring, with the same way between them
   return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * (rings + f.spare + 1) / (f.rings + f.spare + 1), rings };
 }
+// The parts of the second story get easier only slowly.
+const again = (f, tries) => { const k = 0.92 ** tries; return { sling: { ...f, throws: f.throws + tries, show: f.show + tries * 0.2, room: f.room + tries * 0.06, quick: f.quick / k }, beam: { ...f, help: f.help / (1 + tries), spare: f.spare + tries }, rope: { ...f, gap: f.gap * k ** 0.5, pull: f.pull * k ** 0.5, far: f.far * k, grip: f.grip / k, calm: f.calm + tries * 0.15 },
+  land: { ...f, wind: f.wind * k, every: f.every / k ** 0.6, soft: f.soft / k, fuel: f.fuel / k }, tail: { ...f, need: f.need - tries * 4, speed: f.speed * k ** 0.6, rocks: f.rocks / k }, song: { ...f, beat: f.beat / k ** 0.8, room: f.room / k, cost: f.cost * k ** 1.5 } }; };
 export const STEPS_FOR_TESTS = TRIPS;
 
 // A chapter as a list of steps. y: what is kept of the story so far (see saga in main.js). at: 0 to 6, or 7 for the last one, which begins with the great choice.
@@ -174,6 +177,6 @@ export function plot(at, y) {
   const third = !missing(y).length; if (!y.end) return [{ do: 'end', name: CHOICE.name, place: CHOICE.place, pages: [...CHOICE.before, ['', CHOICE.ask]], picks: Object.entries(ENDS).filter(([k]) => k !== 'both' || third).map(([k, e]) => [k === 'both' ? 'both' : k, e.pick, e.hint, { end: k }]) }];
   const e = ENDS[y.end], begin = y.end === 'home' ? [...fly('home'), tell(e.before, { last: 'Fly' })] : [tell(e.before), ...fly(y.end, 'hole')], quiet = y.end === 'friend' ? [tell([['', 'Its ship is dark. The radio is dead. One small light blinks in the window.']], { name: 'One small light', last: 'Listen' }), { do: 'talk', n: 3 }] : [];
   const more = y.ends?.includes('both') || y.end === 'both' ? [] : [['', third ? 'There is one more ending. You already have everything for it. Look closely at the last choice.' : `There is one more ending, for those who bring ${missing(y).join(', and ')}.`]];
-  return [...begin, ...quiet, tasks, ...fly('last' + y.end), tell([...e.after, ...more, ['', 'But this is not the last story. In part two, The Quiet Star, somebody else takes the stick.']], { name: 'The end', head: 'The Long Night', place: e.bright, last: '' }), { do: 'stars' }];
+  return [...begin, ...quiet, tasks, ...fly('last' + y.end), tell([...e.after, ...more], { name: 'The end', head: 'The Long Night', place: e.bright, last: '' }), { do: 'stars' }];
 }
 export const fill = (s, y) => (typeof s === 'function' ? s(y) : s).replace(/\{(\w+)\}/g, (_, k) => ({ y4: y.y4, y7: y.y7, age4: 13 + y.y4, age7: 13 + y.y4 + y.y7, y2: y.y2, age2: 16 + (y.old?.y4 ?? 12) + (y.old?.y7 ?? 30) + y.y2 })[k]);

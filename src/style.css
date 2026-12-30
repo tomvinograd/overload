@@ -173,3 +173,4 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:13px;co
 .bare .gauges{visibility:hidden}
 #talewho[data-who=Cap]{color:#ffd9a0}
 .keys #dash>*{visibility:hidden}.keys #dash{pointer-events:none}.nolives #hull{visibility:hidden}
+#tale:has(#talestars:not([hidden])):has(.option) #talebody{min-height:0}@media (max-width:380px) and (orientation:portrait){#tale:has(#talestars:not([hidden])):has(.option){gap:8px}#tale:has(#talestars:not([hidden])) .option{min-height:64px;padding-top:6px;padding-bottom:6px}#tale:has(#talestars:not([hidden])) .option span{font-size:18px}}
