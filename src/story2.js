@@ -1,5 +1,5 @@
 // Part two of the campaign, "The Quiet Star": the same kind of data as in story.js, and the list of both parts (BOOKS) at the end.
-// Chapters 1 and 5 have tasks on the console; everything else is played in ways of its own (act: acts.js, kind: the 3D ones).
+// Chapters 1 and 5 have tasks on the console; everything else is played in ways of its own (acts.js, herd.js, dark.js).
 // The pilot is the daughter of Maya. Cap is the pilot of part one. y.old: what is kept of part one. {y2}: years lost at home in chapter 4. {age2}: how old Maya is then.
 import { CHAPTERS, CHOICE, ENDS, TRIPS, plot } from './story.js';
 const EASY = ['knob', 'throttle', 'slider', 'switches'], MORE = [...EASY, 'plug', 'button'], ALL = [...MORE, 'wheel', 'rocks', 'seq'];
@@ -65,31 +65,31 @@ export const ENDS2 = {
 };
 const JAR = { name: 'The jar', place: 'quiet', pages: [['Tobi', 'The moss in the jar eats light, and our tank is full of it. With the jar on board there is less fuel when we land on the sea world.'], ['Tobi', 'But it hums, and the others may listen to it. It could help us later.'], ['', 'Do you take the jar with you?']],
   picks: [['friend', 'Take it', 'Less fuel for the landing', { jar: true }], ['play', 'Leave it here', 'Land with a full tank', { jar: false }]] };
-const TEAL = { ground: ['#0c3a3a', '#1f7f78', '#8ff0e0'], dial: '#2f9a90' };
+const SEALOOK = { ground: ['#123', '#246', '#9cc'], dial: '#1d6a78' }, TEAL = { ground: ['#0c3a3a', '#1f7f78', '#8ff0e0'], dial: '#2f9a90' };
 Object.assign(TRIPS, {
-  sling: { act: 'sling', name: 'Around the planets', place: 'earth', fly: { throws: 6, show: 1.5, room: 1 }, hints: ['Pull the ship back with your finger, and let go.', 'Planets bend your way. The dots show the first part of it.'], why: 'We are out of tries, and a little lost. I found a way that shows more of the road. Once more?',
+  sling: { kind: 'sling', to: '', name: 'Around the planets', place: 'earth', fly: { throws: 7, show: 2.2, room: 1 }, hints: ['Aim with the stick. Hold Pull, and let go when the power is right.', 'Planets bend your way. The dots show the first part of it.'], why: 'We are out of tries, and a little lost. I found a way that shows more of the road. Once more?',
     pages: [['Tobi', 'Saturn is far, and our tank is small. But planets pull. If we fall past them just right, they throw us on, for free.'], ['Tobi', 'You pull back, you let go, and then we both hope. That is called science.']],
     beats: [[0.24, 'Maya', 'I can see you going around the Moon!'], [0.49, 'You', 'Mars is really red. I thought they made that up.'], [0.74, 'Tobi', 'Next stop, Saturn. Please keep your arms inside the ship.']] },
-  beam: { act: 'beam', name: 'The four locks', place: 'door', fly: { help: 35 }, hints: ['Touch a mirror to turn it.', 'Lead the light to every lock.'],
-    pages: [['', 'The door is dark, like an eye that is closed. In front of it hang mirrors, hundreds of them. Your mother built mirrors just like these.'], ['Tobi', 'The door opens for light. Four locks, and one beam from the Sun. Turn the mirrors. I will not help. I will only sigh.']],
+  beam: { kind: 'beam', to: '', name: 'The four locks', place: 'door', fly: { help: 35 }, hints: ['Look at a mirror with the stick, and press Turn.', 'Lead the light to every lock.'],
+    pages: [['', 'The door is dark, like an eye that is closed. In front of it hang mirrors. You put on the suit and float out to them. Your mother built mirrors just like these.'], ['Tobi', 'The door opens for light. Four locks, and one beam from the Sun. Turn the mirrors. I will not help. I will only sigh.']],
     beats: [[0.24, 'Tobi', 'One. It looked at us. Did you see that?'], [0.49, 'You', 'Mom taught me this at the kitchen table. With spoons.'], [0.74, 'Tobi', 'One more. I am not sighing. That was the air machine.']] },
   ship: { kind: 'dark', name: 'The ship of Knock', to: 'The window', place: 'quiet', look: TEAL, fly: { air: 95, map: 'knock' }, why: 'I pulled you back to our ship on a rope. I also found a bigger bottle of air. Once more?',
     pages: [['', 'The ship of Knock turns slowly in the dark. Its door is open. You knock three times, and nobody knocks back.'], ['Tobi', 'There is no up or down in there. Rooms are over you and under you. And there is not much air in your suit, so do not look at the pictures.']],
     beats: [[0, 'You', 'Knock? It is me. Well, you do not know me.'], [0.3, 'Tobi', 'Light! Now air. It has a garden, down below. Plants make air.'], [0.6, 'Tobi', 'You can breathe. Something hums, in the front.'], [0.61, 'You', 'I hear it too.']] },
-  rope: { act: 'rope', name: 'The ash road', place: 'quiet', fly: { far: 760, gap: 33, pull: 27 }, hints: ['Hold to hook the next stone and swing.', 'Let go on the way up, and you fly.'], why: 'I pulled us out of the ash. The rope is fine. My nerves are not. Once more?',
-    pages: [['', 'Where the moss flew, it left a road of ash and stone. The ash would choke the engine, so the engine has to stay off.'], ['Tobi', 'But we have a hook and a long rope. Swing from stone to stone. I saw it in an old film about a jungle.']],
+  rope: { kind: 'rope', to: '', name: 'The ash road', place: 'quiet', goal: 'sea', fly: { far: 900, gap: 46, pull: 27 }, hints: ['Hold Rope to swing under the next stone.', 'Let go on the way up, and you fly. The stick pushes you to the side.'], why: 'I pulled us out of the ash. The rope is fine. My nerves are not. Once more?',
+    pages: [['', 'Where the moss flew, it left a road of ash and stone. The ash would choke the engine, so the engine has to stay off.'], ['Tobi', 'But your suit has a hook and a long rope. Swing from stone to stone. I saw it in an old film about a jungle.']],
     beats: [[0.12, 'You', 'Wooo!'], [0.35, 'Tobi', 'The red stones still burn. Please do not hug them.'], [0.62, 'You', 'So much moss. And all of it came here.'], [0.85, 'Tobi', 'I can see the sea world. Still wet.']] },
-  land: { act: 'land', name: 'Between two waves', place: 'sea', fly: { every: 14.5, high: 62, pull: 7.5, push: 21, fuel: 13, soft: 13.5, rate: 0.085 }, years: [4, 10], hints: ['Hold your finger where the ship should go.', 'Land softly on the rock with the light. Not when the wave comes.'], why: 'We are very wet. I dried the engine, and I know a calmer hour. Once more?',
+  land: { kind: 'land', to: '', name: 'Between two waves', place: 'sea', goal: 'hole', look: SEALOOK, fly: { every: 16.5, high: 54, pull: 5.5, push: 15, side: 11, fuel: 15, soft: 11.5, rate: 0.085 }, years: [4, 10], hints: ['Hold Engine to go up, let go to sink. The stick pushes you to the sides.', 'Land softly on the rock with the light. Not when the wave comes.'], why: 'We are very wet. I dried the engine, and I know a calmer hour. Once more?',
     pages: [['Tobi', 'The sea world again. Every second down there is weeks at home. I would like to be quick, and dry.'], ['', 'Somewhere between the waves one small light blinks. Three times. It has to be on one of the rocks.']],
     picks: ['Only an old lamp', 'Knock!'], beats: [[0.3, 'Tobi', 'A lamp of Knock, but no Knock. There is a light on the other rock!'], [0.64, 'Knock', 'New small one! Up! Up! Big water comes!']] },
   herd: { kind: 'herd', name: 'Calling the old ones', to: 'The swarms', place: 'quiet', look: TEAL, fly: { speed: 56, need: 8, spare: 3, way: 240, reach: 12, fire: 1 }, why: 'That star has a temper. I patched the ship, and I will fly a little slower. Once more?', stray: 'Too many of them stayed behind. They are hungry, not angry. Let us try again.',
     pages: [['Knock', 'Fly low over my star. When an old one is in front of you, hold Lamp until it comes. Lamp gets tired. Let it rest.'], ['Tobi', 'And please fly around the fire. Or over it. Not through it.']],
     beats: [[0.12, 'Knock', 'It comes! It likes you!'], [0.36, 'You', 'It tickles the window.'], [0.6, 'Tobi', 'I am not afraid of plants. I am not afraid of plants.'], [0.85, 'Knock', 'Listen! They sing.']] },
-  tail: { act: 'tail', name: 'Dinner is ready', place: 'hole', fly: { need: 36, speed: 27, rocks: 2 }, hints: ['The ship flies to your finger. Pick up the moss.', 'Lead the tail through the ring of fire. Stones cut the tail.'], why: 'That was too close to the dark. I called everybody back, and I count fewer stones now. Once more?',
+  tail: { kind: 'tail', to: '', name: 'Dinner is ready', place: 'hole', fly: { need: 36, speed: 46, rocks: 2 }, hints: ['Fly through the moss, and it follows you.', 'Lead your tail through the ring of fire. Stones cut the tail.'], why: 'That was too close to the dark. I called everybody back, and I count fewer stones now. Once more?',
     pages: [['', 'The dark star. All around it the ring of fire, bright and endless and useless, until today.'], ['Tobi', 'Lead them in, one line at a time. Not too long a line, stones cut it. And do not fall into the middle. I was there once.']],
     beats: [[0.12, 'Tobi', 'They are eating! Is this what being proud feels like?'], [0.4, 'Knock', 'Hungry ones first. Go, go, go!'], [0.75, 'You', 'Eat. There is enough for everybody.']] },
-  song: { act: 'song', name: 'The loud song', place: 'quiet', fly: { beat: 0.62, room: 0.17, cost: 0.055 }, hints: ['Touch each color when it reaches the line.'], why: 'The song broke off, and the moss came back. Let us play it a little slower. Once more?',
-    pages: [['Tobi', 'The star only hears it if every color comes in time. You play. I will count. Quietly.']],
+  song: { kind: 'song', to: '', name: 'The loud song', place: 'quiet', fly: { beat: 0.62, room: 0.17, cost: 0.055 }, hints: ['Touch each bell when its color reaches it.'], why: 'The song broke off, and the moss came back. Let us play it a little slower. Once more?',
+    pages: [['Tobi', 'The star only hears it if every color comes in time. Knock hung four bells outside, in front of my window. You play. I will count. Quietly.']],
     beats: [[0.12, 'Knock', 'I sing low. You sing high.'], [0.4, 'Tobi', 'They are letting go!'], [0.72, 'You', 'They are afraid. I did not know they can be afraid.']] },
 });
 // A chapter of part two as a list of steps, as in story.js. at: 0 to 4, or 5 for the last one.
@@ -99,7 +99,7 @@ export function plot2(at, y) {
   if (at === 0) return [begin, tasks, ...fly('sling'), ...end];
   if (at === 1) return [tell(c.before), ...fly('beam'), ...end];
   if (at === 2) return [...fly('ship'), tell(c.before), end[0], { do: 'choose', ...JAR }, ...end.slice(1)];
-  if (at === 3) return [...fly('rope'), ...fly('land', y.jar ? { set: { fuel: 9 } } : {}), ...end];
+  if (at === 3) return [...fly('rope'), ...fly('land', y.jar ? { set: { fuel: 11 } } : {}), ...end];
   if (at === 4) return [tell([['', 'Knock takes the lamp, and looks at you. There are words you do not know yet.'], ...(y.jar ? [['Knock', 'And you brought the jar! Clever. It will call the others from far away.']] : [['Knock', 'The jar is still on my ship? A pity. Then we must fly very close.']])], { name: 'New words', last: 'Listen' }), { do: 'talk', n: 4 }, begin, tasks, ...fly('herd', y.jar ? { set: { reach: 15 } } : {}), ...end];
   if (!y.end) return [{ do: 'end', name: CHOICE2.name, place: CHOICE2.place, pages: [...CHOICE2.before, ['', CHOICE2.ask]], picks: Object.entries(ENDS2).map(([k, e]) => [k === 'table' ? 'friend' : 'play', e.pick, e.hint, { end: k }]) }];
   const e = ENDS2[y.end]; return [tell(e.before), ...fly(y.end === 'table' ? 'tail' : 'song'), tell(e.after, { name: 'The end', head: 'The Quiet Star', place: e.bright, last: '' }), { do: 'stars' }];

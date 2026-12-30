@@ -1,8 +1,8 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js'; import { HerdScene, KnockScene } from './scenes2.js';
-const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene, 'dark-knock': KnockScene, herd: HerdScene };
+import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js'; import { HerdScene, KnockScene } from './scenes2.js'; import { SlingScene, BeamScene, RopeScene, LandScene, TailScene, SongScene } from './scenes3.js';
+const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene, 'dark-knock': KnockScene, herd: HerdScene, sling: SlingScene, beam: BeamScene, rope: RopeScene, land: LandScene, tail: TailScene, song: SongScene };
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
@@ -136,10 +136,10 @@ export class Sky {
     }
     this.stones.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
 
-    const v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
-    this.dust.forEach((p, i) => { p.set(wrap(p.x - f.x * v * dt), wrap(p.y - f.y * v * dt), wrap(p.z - f.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + f.x * len, p.y + f.y * len, p.z + f.z * len); }); A.needsUpdate = true;
+    const F = e.vel && e.speed > 0.5 ? { x: e.vel.x / e.speed, y: e.vel.y / e.speed, z: e.vel.z / e.speed } : f, v = e.speed * still, A = this.dustG.attributes.position, len = 0.012 * v + 0.15, wrap = x => x - BOX * Math.round(x / BOX);
+    this.dust.forEach((p, i) => { p.set(wrap(p.x - F.x * v * dt), wrap(p.y - F.y * v * dt), wrap(p.z - F.z * v * dt)); A.setXYZ(i * 2, p.x, p.y, p.z); A.setXYZ(i * 2 + 1, p.x + F.x * len, p.y + F.y * len, p.z + F.z * len); }); A.needsUpdate = true;
 
-    const own = this.own(e); this.planet.visible = !own; for (const p of Object.values(this.places)) p.show(p === own); own?.draw(dt, e, T, v); for (const l of this.day) l.visible = !own?.bare; for (const o of this.gauges) o.visible = !own?.bare; this.bare = !!own?.bare;
+    const own = this.own(e); this.planet.visible = !own; for (const p of Object.values(this.places)) p.show(p === own); own?.draw(dt, e, T, v); for (const l of this.day) l.visible = !own?.bare || !!own.day; this.tools.visible = !e.keys; for (const o of this.gauges) o.visible = !own?.bare; this.bare = !!own?.bare;
     this.mate.visible = !!e.mate; if (e.mate) { const m = e.mate; this.mate.position.set(m.x, m.y, m.z - BEHIND); this.mate.rotation.z = m.a; this.hatch.position.set(e.set.door, 0, 1.5); this.frame.scale.setScalar(0.92 + Math.sin(T * 5) * 0.05); }
     this.sea.draw(dt, e, T, v); if (e.sea && !e.over) {
       this.shake = Math.max(this.shake, 0.55 * (1 - e.gap / 130)); if (e.low && (this.drip -= dt) < 0) { this.drip = 0.07; const x = (Math.random() - 0.5) * 9; this.burst({ x: f.x * 16 + e.r.x * x, y: e.surf() - e.alt + 0.5, z: f.z * 16 + e.r.z * x }, '#dff6f6', 3, 4); }
@@ -147,7 +147,7 @@ export class Sky {
     if (e.goal || e.back || e.space) { const t = e.space || e.goal || e.back, d = Math.hypot(t.x, t.y, t.z), o = this.sight.visible ? this.sight : this.world; o.position.set(t.x, t.y, t.z).multiplyScalar(500 / d); if (o === this.sight) { o.lookAt(0, 0, 0); o.material.uniforms.t.value = T; } else o.rotation.y += dt * 0.03; o.scale.setScalar(500 * (o === this.sight ? 175 * (this.to.s || 1) : 100) / Math.max(d, 230)); }
     this.olds.forEach((o, i) => { const q = e.past?.[i]; if (o.visible = !!q) { o.position.set(q.x, q.y, q.z); o.lookAt(q.x + q.nx, q.y + q.ny, q.z + q.nz); o.scale.setScalar(GATE / RING); } }); const g = e.ring; const g2 = e.gates[1]; this.next.visible = !!g2; if (g2) { this.next.position.set(g2.x, g2.y, g2.z); this.next.lookAt(g2.x + g2.nx, g2.y + g2.ny, g2.z + g2.nz); this.next.scale.setScalar(GATE / RING); }
     this.ring.visible = !!g; if (g) { this.ring.scale.setScalar(e.wide / RING); this.ring.position.set(g.x, g.y, g.z); this.ring.lookAt(g.x + g.nx, g.y + g.ny, g.z + g.nz); this.spokes.rotation.z = T * 0.8; }
-    const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= f.x * v * dt * 0.6; b.p.y -= f.y * v * dt * 0.6; b.p.z -= f.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
+    const P = this.bitG.attributes; this.bits.forEach((b, i) => { b.l -= dt; if (b.l <= 0) { P.position.setXYZ(i, 0, 9999, 0); return; } b.p.addScaledVector(b.v, dt); b.p.x -= F.x * v * dt * 0.6; b.p.y -= F.y * v * dt * 0.6; b.p.z -= F.z * v * dt * 0.6; const k = b.l / b.m; P.position.setXYZ(i, b.p.x, b.p.y, b.p.z); P.color.setXYZ(i, b.c.r * k, b.c.g * k, b.c.b * k); }); P.position.needsUpdate = P.color.needsUpdate = true;
 
     this.ground.uniforms.at.value.x += f.x * v * dt * 4e-6; this.ground.uniforms.at.value.y += f.z * v * dt * 4e-6; this.controls(dt, e);
     // The cabin leans a little against the turn, which gives it weight.
@@ -161,7 +161,7 @@ export class Sky {
   spot(p) { const v = this.V.set(p.x, p.y, p.z).applyMatrix4(this.cam.matrixWorldInverse), behind = v.z > -0.5, x = v.x, y = v.y; v.applyMatrix4(this.cam.projectionMatrix); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h, behind, a: Math.atan2(-y, x) }; }
   glass(g, e, top) {
     const { w, h, low } = this, cx = w / 2, cy = low / 2, unit = low / 2 / Math.tan(this.cam.fov * Math.PI / 360) * h / low; g.clearRect(0, 0, w, h); if (e.over) return;
-    g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff3d6b0'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); for (const s of [-1, 1]) { g.moveTo(cx + s * 7, cy); g.lineTo(cx + s * 20, cy); } g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 13); g.stroke();
+    g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff3d6b0'; g.beginPath(); if (!e.keys) g.arc(cx, cy, 7, 0, 7); if (!e.keys) for (const s of [-1, 1]) { g.moveTo(cx + s * 7, cy); g.lineTo(cx + s * 20, cy); } if (!e.keys) { g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 13); } g.stroke();
     if (e.mate) {      // docking: where the ship drifts to, and whether it is slow enough
       const a = this.spot({ ...e.touch, z: e.touch.z - BEHIND }), p = this.spot({ ...e.port, z: e.port.z - BEHIND }), good = e.off() < e.set.room, fast = e.fast(); g.save(); g.strokeStyle = g.fillStyle = fast ? RED : CREAM; g.lineWidth = good && !fast ? 6 : 3; g.shadowColor = '#000'; g.shadowBlur = 5; if (!a.behind) { g.beginPath(); g.arc(a.x, a.y, 15, 0, 7); g.moveTo(a.x + 4, a.y); g.arc(a.x, a.y, 4, 0, 7); g.stroke(); }
       g.font = '800 17px Rubik'; g.textAlign = 'center'; if (fast) g.fillText('Too fast, let go of Boost', cx, low - 74); else if (good) g.fillText('In line', cx, low - 74); g.fillStyle = CREAM; if (!p.behind && e.z > 40) g.fillText('Door', p.x, p.y - 30); g.restore();
@@ -171,13 +171,13 @@ export class Sky {
       this.wet.draw(g, this.time - (this.dried || 0) > 0.2 ? 0 : this.time - this.dried, w, low, this.time); this.dried = this.time;
       g.save(); const n = Math.round(e.gap), near = e.gap < 90, W = Math.min(220, w * 0.5), y = low - Math.min(74, low * 0.2); g.shadowColor = '#000'; g.shadowBlur = 5; const fills = e.low && !e.boosting && e.tank < 1, say = e.open ? 'Pull up, out to space!' : !e.got && e.map.z > -420 ? 'Fly low through the map' : fills ? `Filling Boost: ${Math.round(e.tank * 100)}%` : e.tank < 0.3 ? 'Fly lower to fill Boost' : near ? 'The wave is close: Boost!' : e.under ? 'Boost, out from under the wave!' : 'Wave behind you: ' + n; g.fillStyle = near && !fills ? RED : CREAM; g.font = '800 16px Rubik'; g.textAlign = 'center'; g.fillText(say, cx, y - 8); g.shadowBlur = 0; g.fillStyle = '#0008'; g.fillRect(cx - W / 2, y, W, 7); g.fillStyle = near ? RED : CREAM; g.fillRect(cx - W / 2, y, W * Math.min(1, e.gap / 300), 7); g.restore();
     }
-    if (e.safe && !e.mate && e.scene !== 'dark') { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; if (!e.sea && !e.scene) g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
+    if (e.safe && !e.mate && e.scene !== 'dark' && !this.bare) { g.save(); g.globalAlpha = Math.min(1, e.safe) * (0.55 + 0.35 * Math.sin(this.time * 9)); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.beginPath(); g.roundRect(14, top + 4, w - 28, low - top - 18, 26); g.stroke(); g.fillStyle = '#fff3d6'; g.font = '800 15px Rubik'; g.textAlign = 'center'; if (!e.sea && !e.scene) g.fillText('Shield', cx, low - Math.max(40, low * 0.14)); g.restore(); }
     if (e.flipped) {   // which way is up, as an arrow around the middle
       const c = Math.cos(e.roll), s = Math.sin(e.roll), x = e.r.y * c + e.u.y * s, y = e.u.y * c - e.r.y * s; g.save(); g.translate(cx, cy); g.fillStyle = g.strokeStyle = '#fff3d6'; g.shadowColor = '#000'; g.shadowBlur = 6; g.font = '800 22px Rubik'; g.textAlign = 'center'; g.fillText('Upside down', 0, -34);
       const a = Math.atan2(-y, x); g.fillText('Up', Math.cos(a) * 90, Math.sin(a) * 90 + 8); g.rotate(a); g.lineWidth = 6; g.beginPath(); g.moveTo(26, 0); g.lineTo(50, 0); g.stroke(); g.beginPath(); g.moveTo(68, 0); g.lineTo(46, -13); g.lineTo(46, 13); g.fill(); g.restore();
     }
     // red corners: this one hits if nothing changes
-    for (const q of e.sea || e.scene ? [] : e.warned) {
+    for (const q of e.sea || (e.scene && !e.marks) ? [] : e.warned) {
       const s = this.spot(q); if (s.behind) continue; const d = Math.hypot(q.x, q.y, q.z), r = Math.max(13, Math.min(low * 0.6, q.r / d * unit * 1.25)), l = r * 0.45; g.strokeStyle = RED; g.lineWidth = q.warn < 1.2 ? 5 : 3; g.beginPath();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + a * r, s.y + b * (r - l)); g.lineTo(s.x + a * r, s.y + b * r); g.lineTo(s.x + a * (r - l), s.y + b * r); } g.stroke();
     }
