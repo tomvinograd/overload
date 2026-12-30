@@ -152,7 +152,7 @@ export function eased(t, tries) {
   if (t.kind === 'launch') return { ...f, wide: f.wide / k ** 0.7, bend: f.bend * k, wind: f.wind * k };
   if (t.kind === 'tunnel') return { ...f, speed: f.speed * k ** 0.5, bend: f.bend * k, gap: f.gap / k ** 0.5, hole: f.hole / k ** 0.7, tight: f.tight * k };
   if (['sling', 'beam', 'rope', 'land', 'tail', 'song'].includes(t.kind)) return again(f, tries)[t.kind];
-  if (t.kind === 'herd') return { ...f, speed: f.speed * k ** 0.3, reach: f.reach / k ** 0.4, spare: f.spare + tries };
+  if (t.kind === 'herd') return { ...f, speed: f.speed * k ** 0.3, reach: f.reach / k ** 0.4, spare: f.spare + (tries > 1 ? 1 : 0), shy: f.shy * k ** 0.7, hold: f.hold * k ** 0.4 };
   const rings = Math.max(4, f.rings - tries);   // shorter by one ring, with the same way between them
   return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * (rings + f.spare + 1) / (f.rings + f.spare + 1), rings };
 }
