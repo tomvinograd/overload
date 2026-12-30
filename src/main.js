@@ -352,14 +352,14 @@ function report() {
 // Free flight through moving rocks. The rules are in flight.js, the picture in sky.js; here are the buttons, the numbers and the sounds.
 let flown = 'normal';
 const FLYKEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'boost' }, typed = new Set();
-const QUIET = ['dark', 'beam', 'rope', 'song', 'sling'];
+const QUIET = ['dark', 'beam', 'rope', 'song', 'sling', 'slide', 'guard', 'crane', 'sneak'], SOFTLY = ['song', 'sling', 'beam', 'slide', 'guard', 'crane', 'sneak'];
 const points = n => Math.floor(n).toLocaleString('en-US');
 const askFlight = () => ask('Asteroid flight', 'Fly by hand and do not hit the rocks.', 'flight', [
   ['easy', bars(1), 'Easy', 'Slow, with room to turn', takeOff], ['normal', bars(2), 'Normal', 'More rocks, and they move', takeOff], ['hard', bars(3), 'Hard', 'Fast, and rocks everywhere', takeOff]]);
 // trip: a flight of the campaign, { t, set, won, lost }, with a place to reach in place of points.
 function takeOff(l, trip) {
   closeHall(); wake(); endFlight(); if (trip) view.setRivals([]); else flown = l; sky ||= new Sky(view); sky.dress(trip?.t); sky.name = trip?.t.to; sky.shake = sky.kick = 0; sky.bits.forEach(b => b.l = 0); body.classList.remove('dead'); $('cracks').replaceChildren(); $('note').className = '';
-  const q = flying = { e: null, best: trip ? 0 : +store.get('Fly' + l) || 0, beep: 0, trip, beat: 0, quiet: 0 }; q.e = new (KINDS[trip?.t.kind] || Flight)(trip ? trip.set : l, flightEvent); if (trip?.t.duty) q.duty = new Duty(trip.t.duty, dutyEvent); $('duty').hidden = true; q.dry = !!trip?.dry; $('boost').textContent = q.dry ? 'No fuel' : ({ launch: 'Drop', dark: 'Float', herd: 'Lamp', sling: 'Pull', beam: 'Turn', rope: 'Rope', land: 'Engine' }[q.e.scene] || 'Boost'); body.classList.toggle('bare', !!sky.own(q.e)?.bare); body.classList.toggle('nolives', q.e.scene === 'dark' || !q.e.lives); body.classList.toggle('keys', !!q.e.keys); $('boost').classList.remove('now'); $('boost').classList.toggle('dry', q.dry); $('boost').classList.toggle('tank', 'tank' in q.e); sky.wet.drops = []; sky.wet.sheet = 0;
+  const q = flying = { e: null, best: trip ? 0 : +store.get('Fly' + l) || 0, beep: 0, trip, beat: 0, quiet: 0 }; q.e = new (KINDS[trip?.t.kind] || Flight)(trip ? trip.set : l, flightEvent); if (trip?.t.duty) q.duty = new Duty(trip.t.duty, dutyEvent); $('duty').hidden = true; q.dry = !!trip?.dry; $('boost').textContent = q.dry ? 'No fuel' : ({ launch: 'Drop', dark: 'Float', herd: 'Lamp', sling: 'Pull', beam: 'Turn', rope: 'Rope', land: 'Engine', slide: 'Jump', guard: 'Fire', crane: 'Drop', sneak: 'Run' }[q.e.scene] || 'Boost'); body.classList.toggle('bare', !!sky.own(q.e)?.bare); body.classList.toggle('nolives', q.e.scene === 'dark' || !q.e.lives); body.classList.toggle('keys', !!q.e.keys); $('boost').classList.remove('now'); $('boost').classList.toggle('dry', q.dry); $('boost').classList.toggle('tank', 'tank' in q.e); sky.wet.drops = []; sky.wet.sheet = 0;
   paintHull(); show('flight'); last = performance.now(); engineHum(QUIET.includes(q.e.scene) ? 0 : 0.6);
   // The first flights explain themselves; after that the window stays free.
   const n = +store.get('Cabins') || 0, s = $('say'), coarse = matchMedia('(pointer:coarse)').matches; store.set('Cabins', n + 1);
@@ -381,6 +381,10 @@ function flightEvent(type, x) {
   if (type === 'missed') { if (trip) saga.on.missed++; sfx.clunk(); note(e.sea ? 'Missed. The map floats on' : e.spare < 0 ? 'Too many missed' : e.spare ? `Missed. ${e.spare} to spare` : 'Do not miss another', e.sea || e.spare > 0 ? '' : 'bad'); }
   if (type === 'throw') { sfx.whoosh(); sfx.thump(); buzz(30); sky.shake = 1; } if (type === 'crash') { sfx.hurt(); buzz([80, 40, 80]); sky.shake = 1.7; crack(0.3); sky.burst({ x: e.f.x * 8, y: e.f.y * 8, z: e.f.z * 8 }, '#ffb060', 70, 24); note('Into the planet', 'bad'); } if (type === 'lost') { sfx.clunk(); note('Lost in space', ''); } if (type === 'goal') { sfx.gold(); buzz(30); flash(PAPER, 0.35); note(x + ' is behind you', ''); }
   if (type === 'turn') { sfx.click(); buzz(12); if (x) sfx.done(); } if (type === 'board') { sfx.gold(); sfx.clunk(); buzz([30, 40, 30]); note(['One lock open', 'Two locks open', 'Three locks open', 'The door opens'][x], ''); }
+  if (type === 'jump') { sfx.whoosh(); buzz(10); } if (type === 'thud') { sfx.thump(); buzz(12); sky.shake = Math.max(sky.shake, 0.5); }
+  if (type === 'fire') { sfx.click(); sfx.whoosh(); buzz(8); } if (type === 'hot') { sfx.wrong(); buzz([20, 30, 20]); } if (type === 'boom') { sfx.snap(); sfx.thump(); buzz(25); sky.burst(x, '#ffb060', x.big ? 60 : 34, x.big ? 50 : 34); } if (type === 'tower') { sfx.boom(); sky.shake = 1.4; sky.burst(x, '#ff7a3a', 70, 40); }
+  if (type === 'letgo') { sfx.clunk(); buzz(12); if (x) note('The rope slipped', 'bad'); } if (type === 'set') { x ? sfx.gold() : sfx.thump(); buzz(x ? [20, 30, 20] : 25); sky.shake = Math.max(sky.shake, 0.5); if (x) note('Right in the middle', 'good'); }
+  if (type === 'step') { if (x) sfx.thump(); } if (type === 'light') { sfx.wrong(); buzz(30); } if (type === 'heard') { sfx.knock(); buzz([30, 30, 30]); } if (type === 'spark') { sfx.gold(); flash('#ffd27a', 0.5); buzz([30, 40, 30]); note('You have the spark. Now out!', 'good'); }
   if (type === 'hook') { sfx.grab(); buzz(10); } if (type === 'free') sfx.whoosh(); if (type === 'snap') { sfx.snap(); buzz(40); note('The rope slipped', 'bad'); }
   if (type === 'down') { sfx.clunk(); buzz(30); sky.shake = 0.8; note('Soft landing', ''); } if (type === 'away') { sfx.gold(); buzz(30); note('Away from the wave!', 'good'); } if (type === 'pick') { x ? sfx.knock() : sfx.done(); note(trip.t.picks[x], ''); }
   if (type === 'take') { sfx.grab(); buzz(12); sky.burst(x, '#a9f08a', 26, 16); } if (type === 'eat') { sfx.color(e.fed % 4); sky.burst(x, '#a9f08a', 6, 12); } if (type === 'cut' && x) { sfx.snap(); buzz(40); note('A stone cut the tail', 'bad'); }
@@ -408,7 +412,7 @@ function flightEvent(type, x) {
 function landed() { const q = flying; letGo(); if (q.trip?.t.years) saga.y2 = Math.max(q.trip.t.years[0], Math.min(q.trip.t.years[1], Math.round(q.e.years))); $('duty').hidden = true; if (q.e.mate) sfx.clunk(); sfx.win(); if (!QUIET.includes(q.e.scene)) { sfx.whoosh(); engineHum(1); } buzz([40, 60, 40]); note(q.e.scene === 'dark' ? q.e.map.notes[2] : 'You made it', q.e.scene === 'dark' ? '' : 'good'); setTimeout(() => { if (flying === q) q.trip.won(); }, 1500); }
 function crashed() {
   const q = flying, { e } = q, score = Math.floor(e.score), record = !q.trip && score > q.best; if (record) store.set('Fly' + flown, score);
-  if (['song', 'sling', 'beam'].includes(e.scene)) { if (e.scene !== 'beam') saga.on.lost++; letGo(); sfx.lose(); engineHum(0); setTimeout(() => { if (flying === q) q.trip.lost(); }, 900); return; }
+  if (SOFTLY.includes(e.scene)) { if (['song', 'sling'].includes(e.scene)) saga.on.lost++; letGo(); sfx.lose(); engineHum(0); setTimeout(() => { if (flying === q) q.trip.lost(); }, 900); return; }
   letGo(); $('duty').hidden = true; sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); crack(0.85); sky.shake = 2.2; engineHum(0); q.lock?.release().catch(() => {}); const name = { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[flown];
   setTimeout(() => {
     if (flying !== q) return; if (q.trip) return q.trip.lost(); $('landtitle').textContent = record ? 'New record' : 'Ship lost'; $('landwhy').textContent = `You reached sector ${e.sector} on ${name}.` + (record ? '' : ` Your best is ${points(q.best)}.`);
@@ -474,7 +478,7 @@ const clearBoard = () => { $('cards').replaceChildren(); cards.clear(); for (con
 // at: the furthest chapter reached (7 = the last one). y4, y7: the years lost at home. ends: endings seen. stars: the best of every chapter (0 to 6) and ending.
 // records, fuel, word: the choices. on: the chapter that is open now: { at, i: its step, lost, missed, skipped }. end: the ending that is being flown.
 // There are two books (story2.js), each with a saga of its own. part: the one that is open. The second one knows what happened in the first (told).
-const load = b => ({ at: 0, y4: 12, y7: 30, y2: 6, ends: [], stars: {}, on: null, ...(() => { try { return JSON.parse(store.get(b.key)) || {}; } catch { return {}; } })() }), sagas = BOOKS.map(load);
+const load = b => ({ at: 0, y4: 12, y7: 30, y2: 6, ends: [], stars: {}, on: null, ...(() => { let s = {}; try { s = JSON.parse(store.get(b.key)) || {}; } catch { /* nothing kept */ } return b.grow ? b.grow(s) : s; })() }), sagas = BOOKS.map(load);
 let part = +store.get('Part') ? 1 : 0, saga = sagas[part], book = BOOKS[part], LAST = book.chapters.length; const told = () => part ? { ...saga, old: sagas[0] } : saga;
 function open(n) { part = n; saga = sagas[n]; book = BOOKS[n]; LAST = book.chapters.length; store.set('Part', n); count(); campaign(); }
 { const s = sagas[0]; if (!s.on && s.trip === s.at && [2, 3, 4].includes(s.at)) s.on = { at: s.at, i: 2, lost: 0, missed: 0, skipped: 0 }; delete s.trip; }      // saved by an older version

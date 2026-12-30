@@ -1,5 +1,5 @@
 // Part two of the campaign, "The Quiet Star": the same kind of data as in story.js, and the list of both parts (BOOKS) at the end.
-// Chapters 1 and 5 have tasks on the console, four flights go through stones as in part one; everything else is played in ways of its own (acts.js, herd.js, dark.js).
+// Chapters 1 and 9 have tasks on the console, five flights go through stones as in part one; everything else is played in ways of its own (acts.js, acts2.js, herd.js, dark.js).
 // The pilot is the daughter of Maya. Cap is the pilot of part one. y.old: what is kept of part one. {y2}: years lost at home in chapter 4. {age2}: how old Maya is then.
 import { CHAPTERS, CHOICE, ENDS, TRIPS, plot } from './story.js';
 const EASY = ['knob', 'throttle', 'slider', 'switches'], MORE = [...EASY, 'plug', 'button'], ALL = [...MORE, 'wheel', 'rocks', 'seq'];
@@ -32,6 +32,31 @@ export const CHAPTERS2 = [
     after: [['', y => away(y) ? 'Two climb on board. Knock, and Cap, with white hair now. Cap looks at you for a long time, and then laughs. "You have my eyes."' : 'Knock sits on the floor of your ship, dripping, and looks at you. "I know these eyes," it says. "I had them for a friend."'],
       ['Tobi', 'We were down there for less than an hour. At home, {y2} years went by. And Knock has a map of every swarm.'],
       ['Maya', 'I am {age2} now. I still climb up to the roof. Slowly. If you hear this: I set the table every Sunday. For everybody.']] },
+  { name: 'The frozen city', place: 'ice',
+    before: [['Knock', 'My star is cold, so my home is cold. All my people sleep under ice. I went to get help. I waited very long for you.'],
+      ['Tobi', 'The city is at the bottom of a frozen river. I cannot land there. Knock says there is another way down. Knock is laughing.']],
+    after: [['', 'The ice opens into a wide, dark valley. Round houses stand there, hundreds of them, and in every window burns one tiny light.'],
+      ['Knock', 'They sleep. They dream slow. Come. Walk softly.']],
+    mail: [['Maya', 'It snowed today! I went down the hill on a kitchen tray. Do not tell the doctor.']] },
+  { name: 'Stones from the sky', place: 'ice',
+    before: [['Tobi', 'I have bad news from above. The moss pulled at the little moon until it broke. The pieces are coming down. Here.'],
+      ['Knock', 'Three towers keep my people warm. If all three fall, nobody wakes up. There is an old light cannon on the wall!']],
+    after: [['', 'The last stone turns to dust, and the dust falls on the roofs like snow. In one window a small shadow moves, and sleeps on.'],
+      ['Knock', 'You did not know them. You stayed. That is a big word in my language. I teach you later.']],
+    mail: [['Maya', 'So many shooting stars tonight. I used up all of my wishes on you. The rest I gave to the neighbors.']] },
+  { name: 'The great lamp', place: 'ice',
+    before: [['Knock', 'Long ago a great lamp stood in the middle of the city. As warm as a small sun. The ice broke it. We have the pieces now.'],
+      ['Tobi', 'The crane is older than all of us together. It swings. The tower swings too. I will look the other way.']],
+    after: [['', 'The great lamp stands, taller than every house. Knock turns the big wheel at its foot. Nothing happens.'],
+      ['Knock', 'It needs a spark that never goes out. There is one. But somebody sleeps next to it.']],
+    mail: [['Maya', 'My lamp on the roof broke. I fixed it with a spoon. You see, it runs in the family.']] },
+  { name: 'The sleeping one', place: 'ice',
+    before: [['Knock', 'Deep under the city lives the first moss. The oldest one. It took the last spark, and it holds it, and it never closes its eye.'],
+      ['You', 'Can we ask for it?'], ['Knock', 'I asked. I ran very fast after that.']],
+    after: [['', 'You put the spark into the great lamp. Warm light runs down the streets. The ice begins to drip, and somewhere a door opens.'],
+      ['', 'A hundred small ones come out, and look at you, and knock on the ground. Three times.'],
+      ['Knock', 'Now a small fire for my own lamp. The city is warm. But my star is still asleep. We go and wake it.']],
+    mail: [['Maya', 'I had a dream that somebody very old was afraid of the dark. It was not me. Well, maybe a little.']] },
   { name: 'The shepherd', place: 'quiet', kit: ALL, from: 14, goal: 22, breaks: true, help: true, ship: true,
     before: [['Knock', 'Moss is not bad. Moss is hungry. You woke your sun, I woke my sun. Moss had to go. Nobody asked where.'],
       ['', 'You think of the jar, and of the small thing that hums in it. It never wanted to hurt anybody. It only wanted to eat.'],
@@ -101,6 +126,21 @@ Object.assign(TRIPS, {
   tail: { kind: 'tail', to: '', name: 'Dinner is ready', place: 'hole', fly: { need: 48, speed: 56, rocks: 1.15 }, hints: ['Fly through the moss, and it follows you.', 'Lead your tail through the ring of fire. Stones cut the tail.'], why: 'That was too close to the dark. I called everybody back, and I count fewer stones now. Once more?',
     pages: [['', 'The dark star. All around it the ring of fire, bright and endless and useless, until today.'], ['Tobi', 'Lead them in, one line at a time. Not too long a line, stones cut it. And do not fall into the middle. I was there once.']],
     beats: [[0.12, 'Tobi', 'They are eating! Is this what being proud feels like?'], [0.4, 'Knock', 'Hungry ones first. Go, go, go!'], [0.75, 'You', 'Eat. There is enough for everybody.']] },
+  moon: { name: 'The broken moon', to: 'The frozen city', goal: 'ice', place: 'ice', look: { ground: ['#1d3a4a', '#4a7f94', '#d6f2ff'], dial: '#5f9fb8', rock: [0.55, 0.16, 0.42] }, fly: { n: 230, speed: 85, aim: 1.58, drift: 8, far: 4400, rings: 6, spare: 3, sway: 20, guards: 6 },
+    pages: [['Knock', 'The glass of the great lamp was kept on the little moon. Now little moon is many little moons. Glass is on board. Go home!'], ['Tobi', 'It broke only yesterday, so everything still flies around. Rings show the way. As always, not where I would like them.']],
+    beats: [[0.3, 'Knock', 'Careful! Glass!'], [0.55, 'Tobi', 'It says careful. We are doing a loop.'], [0.8, 'You', 'I can see the lights of the city.']] },
+  slide: { kind: 'slide', to: '', name: 'The river of ice', place: 'ice', hints: ['Lean with the stick. The bends push you up the side.', 'Press Jump just before a crack. Do not jump where ice hangs low.'], why: 'I found you in a pile of snow. Knock wants to go again. I found a slower river. Once more?',
+    pages: [['', 'The river froze while it was running. It goes down through the mountain, smooth and steep and round, all the way to the city.'], ['Knock', 'Small ones do this every day! Sit. Lean. Jump. Do not cry.']],
+    beats: [[0.15, 'You', 'Aaaaah!'], [0.4, 'Knock', 'Faster! You are slow like grandmother!'], [0.65, 'Tobi', 'I am so glad that I am a ship.'], [0.88, 'You', 'I see lights! Down there!']], fly: { far: 2700, speed: 50, more: 0.4, bend: 1, gap: 0.6, every: 1.4 } },
+  guard: { kind: 'guard', to: '', name: 'The light cannon', place: 'ice', hints: ['Aim with the stick, and press Fire. Light needs time: aim ahead of the stone.', 'Big stones break in two. Too many shots, and the cannon gets hot.'], why: 'The towers are damaged, but they still stand. I counted the stones, and they come slower now. Once more?',
+    pages: [['', 'The cannon stands on the old wall. It was made to melt ice, and nobody has touched it for a hundred years. It is still warm.'], ['Tobi', 'Shoot where the stone will be, not where it is. And leave the towers alone, please.']],
+    beats: [[0.15, 'Knock', 'Good shot! Do it again!'], [0.4, 'Tobi', 'The big ones break in two. How rude.'], [0.7, 'You', 'They are coming faster!'], [0.9, 'Tobi', 'Only a few more. Breathe.']], fly: { count: 26, fall: 8.6, every: 2.7, weave: 9, cool: 0.4 } },
+  crane: { kind: 'crane', to: '', name: 'Piece by piece', place: 'ice', hints: ['Move the crane with the stick. The piece swings, and the tower sways.', 'Press Drop when it will land on the ring. It keeps its swing while it falls.'], why: 'We picked up the pieces. Only one has a new dent. The wind is weaker now. Once more?',
+    pages: [['', 'You climb up to the crane. Far below you are the roofs of the city, and in front of you hangs the first piece, slowly swinging.'], ['Knock', 'Nine pieces. One on top of other. Middle on middle. My grandfather did it in one day. He was very proud. Very loud.']],
+    beats: [[0.2, 'Knock', 'Yes! Again!'], [0.44, 'Tobi', 'The tower is moving. I hope you know that.'], [0.66, 'You', 'Do not look down. Do not look down.'], [0.88, 'Knock', 'Last one! Do not breathe!']], fly: { need: 9, room: 2.5, time: 12, wind: 2.8, sway: 2.8 } },
+  sneak: { kind: 'sneak', to: '', name: 'Do not wake it', place: 'ice', hints: ['Walk with the stick. Its light does not go through the pillars: stay in their shadow.', 'Run is fast, but it hears you. Take the spark, and come back to the door.'], why: 'It did not hurt you. It only carried you out, like a kitten. It looks more sleepy now. Once more?',
+    pages: [['', 'The hall is as big as a cathedral, and it breathes. At the far end something glows, and above it one eye goes slowly from side to side.'], ['Tobi', 'I will be very quiet now. This is me being quiet.']],
+    beats: [[0.12, 'Tobi', 'Psst. Am I quiet enough?'], [0.3, 'You', 'No.'], [0.55, 'You', 'I am sorry. I will bring you something better to eat.'], [0.8, 'Knock', 'Door is here! Here! Oh. Too loud.']], fly: { wide: 6.5, quick: 24, sharp: 0.58, ears: 0.8, keen: 0.6 } },
   song: { kind: 'song', to: '', name: 'The loud song', place: 'quiet', fly: { beat: 0.44, room: 0.105, cost: 0.13 }, hints: ['Touch each bell when its color reaches it.'], why: 'The song broke off, and the moss came back. Let us play it a little slower. Once more?',
     pages: [['Tobi', 'The star only hears it if every color comes in time. Knock hung four bells outside, in front of my window. You play. I will count. Quietly.']],
     beats: [[0.12, 'Knock', 'I sing low. You sing high.'], [0.4, 'Tobi', 'They are letting go!'], [0.72, 'You', 'They are afraid. I did not know they can be afraid.']] },
@@ -114,7 +154,10 @@ const BRIDGE = {
 const LATER = [['', y => away(y) ? 'Three summers go by. You learn to fly, in an old plane that smells of corn. Maya never asks why.' : 'Three summers go by. Cap teaches you to fly, in an old plane that smells of corn. "Softer," says Cap. You are not soft.'],
   ['', 'And every evening, when it gets dark, somebody takes the old lamp and climbs up to the roof.']];
 const bridge = y => { const b = BRIDGE[y.old?.end] || BRIDGE[y.old?.ends?.at(-1)]; return b ? [{ do: 'tell', pages: b[1], head: 'The Quiet Star', name: 'Somebody new', place: b[0] }, { do: 'tell', pages: LATER, head: 'The Quiet Star', name: 'Three summers later', place: 'earth' }] : []; };
-// A chapter of part two as a list of steps, as in story.js. at: 0 to 4, or 5 for the last one.
+// Until version 36 this part had six chapters: the four on the ice were not there. What was saved then is moved to where it belongs now, once (v: 2).
+// Whoever was past them starts with the first new one, and keeps every other chapter.
+export const grow = s => { if (s.v || s.at === undefined) return { ...s, v: 2 }; const { 4: old, ...stars } = s.stars || {}, on = s.on?.at === 5 ? { ...s.on, at: 9 } : s.on && s.on.at < 4 ? s.on : s.at >= 5 || s.on ? { at: 4, i: 0, lost: 0, missed: 0, skipped: 0 } : null; return { ...s, v: 2, at: s.at >= 5 ? 9 : s.at, on, stars: old ? { ...stars, 8: old } : stars }; };
+// A chapter of part two as a list of steps, as in story.js. at: 0 to 8, or 9 for the last one.
 export function plot2(at, y) {
   const c = CHAPTERS2[at], tell = (pages, more) => ({ do: 'tell', pages, ...more }), fly = (key, more) => [tell(TRIPS[key].pages, { name: TRIPS[key].name, place: TRIPS[key].place, last: 'Fly' }), { do: 'sail', key, ...more }], tasks = { do: 'tasks', at };
   const end = c && [tell(c.after, { last: c.mail ? 'Next' : '' }), ...(c.mail ? [tell(c.mail, { head: 'A message from home', name: 'Maya', last: '' })] : []), { do: 'stars' }], begin = c && tell(c.before, { last: 'Fly' });
@@ -122,9 +165,13 @@ export function plot2(at, y) {
   if (at === 1) return [...fly('ice'), tell(c.before), ...fly('beam'), ...end];
   if (at === 2) return [...fly('ship'), tell(c.before), end[0], { do: 'choose', ...JAR }, ...end.slice(1)];
   if (at === 3) return [...fly('rope'), ...fly('land', y.jar ? { set: { fuel: 11 } } : {}), ...end];
-  if (at === 4) return [...fly('ash'), tell([['', 'Knock takes the lamp, and looks at you. There are words you do not know yet.'], ...(y.jar ? [['Knock', 'And you brought the jar! Clever. It will call the others from far away.']] : [['Knock', 'The jar is still on my ship? A pity. Then we must fly very close.']])], { name: 'New words', last: 'Listen' }), { do: 'talk', n: 4 }, begin, tasks, ...fly('herd', y.jar ? { set: { reach: 11 } } : {}), ...end];
+  if (at === 4) return [...fly('ash'), tell(c.before), ...fly('slide'), ...end];
+  if (at === 5) return [tell(c.before), ...fly('guard'), ...end];
+  if (at === 6) return [...fly('moon'), tell(c.before), ...fly('crane'), ...end];
+  if (at === 7) return [tell(c.before), ...fly('sneak'), ...end];
+  if (at === 8) return [tell([['', 'Knock takes the lamp, and looks at you. There are words you do not know yet.'], ...(y.jar ? [['Knock', 'And we have the jar! It hums. It will call the others from far away.']] : [['Knock', 'The jar is still on my ship? A pity. Then we must fly very close.']])], { name: 'New words', last: 'Listen' }), { do: 'talk', n: 4 }, begin, tasks, ...fly('herd', y.jar ? { set: { reach: 11 } } : {}), ...end];
   if (!y.end) return [{ do: 'end', name: CHOICE2.name, place: CHOICE2.place, pages: [...CHOICE2.before, ['', CHOICE2.ask]], picks: Object.entries(ENDS2).map(([k, e]) => [k === 'table' ? 'friend' : 'play', e.pick, e.hint, { end: k }]) }];
   const e = ENDS2[y.end]; return [tell(e.before), ...(y.end === 'table' ? [...fly('far'), ...fly('tail')] : [...fly('coat'), ...fly('song')]), tell(e.after, { name: 'The end', head: 'The Quiet Star', place: e.bright, last: '' }), { do: 'stars' }];
 }
 // Both parts. key: where it is kept on the device.
-export const BOOKS = [{ key: 'Story', title: 'The Long Night', hint: 'Part one', chapters: CHAPTERS, choice: CHOICE, ends: ENDS, plot }, { key: 'Story2', title: 'The Quiet Star', hint: 'Part two: a star stops blinking', chapters: CHAPTERS2, choice: CHOICE2, ends: ENDS2, plot: plot2 }];
+export const BOOKS = [{ key: 'Story', title: 'The Long Night', hint: 'Part one', chapters: CHAPTERS, choice: CHOICE, ends: ENDS, plot }, { key: 'Story2', title: 'The Quiet Star', hint: 'Part two: a star stops blinking', chapters: CHAPTERS2, choice: CHOICE2, ends: ENDS2, plot: plot2, grow }];

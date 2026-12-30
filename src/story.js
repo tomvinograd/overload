@@ -151,14 +151,15 @@ export function eased(t, tries) {
   if (t.kind === 'dark') return { ...f, air: f.air / k ** 1.5 };
   if (t.kind === 'launch') return { ...f, wide: f.wide / k ** 0.7, bend: f.bend * k, wind: f.wind * k };
   if (t.kind === 'tunnel') return { ...f, speed: f.speed * k ** 0.5, bend: f.bend * k, gap: f.gap / k ** 0.5, hole: f.hole / k ** 0.7, tight: f.tight * k };
-  if (['sling', 'beam', 'rope', 'land', 'tail', 'song'].includes(t.kind)) return again(f, tries)[t.kind];
+  if (['sling', 'beam', 'rope', 'land', 'tail', 'song', 'slide', 'guard', 'crane', 'sneak'].includes(t.kind)) return again(f, tries)[t.kind];
   if (t.kind === 'herd') return { ...f, speed: f.speed * k ** 0.3, reach: f.reach / k ** 0.4, spare: f.spare + (tries > 1 ? 1 : 0), shy: f.shy * k ** 0.7, hold: f.hold * k ** 0.4 };
   const rings = Math.max(4, f.rings - tries);   // shorter by one ring, with the same way between them
   return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * (rings + f.spare + 1) / (f.rings + f.spare + 1), rings };
 }
 // The parts of the second story get easier only slowly.
 const again = (f, tries) => { const k = 0.92 ** tries; return { sling: { ...f, throws: f.throws + tries, show: f.show + tries * 0.2, room: f.room + tries * 0.06, quick: f.quick / k }, beam: { ...f, help: f.help / (1 + tries), spare: f.spare + tries }, rope: { ...f, gap: f.gap * k ** 0.5, pull: f.pull * k ** 0.5, far: f.far * k, grip: f.grip / k, calm: f.calm + tries * 0.15 },
-  land: { ...f, wind: f.wind * k, every: f.every / k ** 0.6, soft: f.soft / k, fuel: f.fuel / k }, tail: { ...f, need: f.need - tries * 4, speed: f.speed * k ** 0.6, rocks: f.rocks / k }, song: { ...f, beat: f.beat / k ** 0.8, room: f.room / k, cost: f.cost * k ** 1.5 } }; };
+  land: { ...f, wind: f.wind * k, every: f.every / k ** 0.6, soft: f.soft / k, fuel: f.fuel / k }, tail: { ...f, need: f.need - tries * 4, speed: f.speed * k ** 0.6, rocks: f.rocks / k }, song: { ...f, beat: f.beat / k ** 0.8, room: f.room / k, cost: f.cost * k ** 1.5 },
+  slide: { ...f, speed: f.speed * k ** 0.6, far: f.far * k ** 0.6, gap: f.gap * k, every: f.every / k, more: f.more * k }, guard: { ...f, fall: f.fall / k ** 0.8, every: f.every / k ** 0.8, weave: f.weave * k, cool: f.cool / k ** 0.5 }, crane: { ...f, room: f.room / k, wind: f.wind * k, sway: f.sway * k, time: f.time / k }, sneak: { ...f, wide: f.wide * k, quick: f.quick * k ** 0.6, sharp: f.sharp / k, ears: f.ears * k } }; };
 export const STEPS_FOR_TESTS = TRIPS;
 
 // A chapter as a list of steps. y: what is kept of the story so far (see saga in main.js). at: 0 to 6, or 7 for the last one, which begins with the great choice.

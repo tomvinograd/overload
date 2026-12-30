@@ -2,24 +2,24 @@
 import * as THREE from 'three'; import { label } from './scenes.js'; import { model, own, Many } from './models.js'; import { SEQ } from './cockpit.js';
 import { place, PADS, HOLE, FEED, OUT, FROM } from './acts.js';
 const CREAM = '#fff3d6', RED = '#ff3420', GOLD = '#ffc21a', MOSS = '#a9f08a', TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-const NOISE = `float h1(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+export const NOISE = `float h1(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float n3(vec3 p){float z=floor(p.z),f=fract(p.z);f=f*f*(3.-2.*f);return mix(n(p.xy+z*17.3),n(p.xy+(z+1.)*17.3),f);}`;
 // A mark around something, with its name; or an arrow at the edge when it is out of sight.
-function mark(g, sky, p, name, r, color = CREAM) {
+export function mark(g, sky, p, name, r, color = CREAM) {
   const s = sky.spot(p), m = 44, { w, low } = sky, top = w < 600 ? 138 : 84, half = name.length * 4.8 + 14; g.save(); g.strokeStyle = g.fillStyle = color; g.shadowColor = '#000'; g.shadowBlur = 6; g.lineCap = 'round';
   if (!s.behind && s.x > m && s.x < w - m && s.y > top && s.y < low - 26) { const k = clamp(r * low / 1.4 / Math.hypot(p.x, p.y, p.z), 17, low * 0.42); g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.45; g.moveTo(s.x + Math.cos(a) * k, s.y + Math.sin(a) * k); g.arc(s.x, s.y, k, a, a + 0.67); } g.stroke(); if (name) label(g, name, clamp(s.x, half, w - half), Math.min(low - 14, s.y + k + 20), color); g.restore(); return s; }
   const cx = w / 2, cy = low / 2, dx = Math.cos(s.a), dy = Math.sin(s.a), k = Math.min(dx ? (w / 2 - 32) / Math.abs(dx) : 1e9, dy ? (low / 2 - (dy < 0 ? top : 34)) / Math.abs(dy) : 1e9), x = cx + dx * k, y = cy + dy * k; g.translate(x, y); g.save(); g.rotate(s.a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -15); g.lineTo(-3, 0); g.lineTo(-10, 15); g.fill(); g.restore(); if (name) label(g, name, clamp(-dx * 48, half - x, w - half - x), dy > 0.5 ? -24 : 34, color); g.restore(); return null;
 }
-const low = sky => sky.low - Math.min(74, sky.low * 0.2);
-function bar(g, x, y, w, k, name, color) { g.save(); g.fillStyle = '#000a'; g.beginPath(); g.roundRect(x, y, w, 9, 5); g.fill(); g.fillStyle = color; g.beginPath(); g.roundRect(x, y, Math.max(9, w * clamp(k, 0, 1)), 9, 5); g.fill(); label(g, name, x + w / 2, y - 7, color === RED ? '#ff8571' : CREAM, 14); g.restore(); }
+export const low = sky => sky.low - Math.min(74, sky.low * 0.2);
+export function bar(g, x, y, w, k, name, color) { g.save(); g.fillStyle = '#000a'; g.beginPath(); g.roundRect(x, y, w, 9, 5); g.fill(); g.fillStyle = color; g.beginPath(); g.roundRect(x, y, Math.max(9, w * clamp(k, 0, 1)), 9, 5); g.fill(); label(g, name, x + w / 2, y - 7, color === RED ? '#ff8571' : CREAM, 14); g.restore(); }
 // The round radar as a map from above, around a place.
-function chart(g, s, paint) { const c = s / 2; g.save(); g.clearRect(0, 0, s, s); g.fillStyle = '#08160f'; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill(); g.clip(); g.strokeStyle = '#1b4a33'; g.lineWidth = 2; g.beginPath(); g.arc(c, c, c * 0.5, 0, 7); g.moveTo(c, 0); g.lineTo(c, s); g.moveTo(0, c); g.lineTo(s, c); g.stroke(); paint((x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, c); g.restore(); }
-function me(g, x, y, a, s) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = GOLD; g.beginPath(); g.moveTo(0, -s * 0.07); g.lineTo(s * 0.05, s * 0.05); g.lineTo(-s * 0.05, s * 0.05); g.fill(); g.restore(); }
+export function chart(g, s, paint) { const c = s / 2; g.save(); g.clearRect(0, 0, s, s); g.fillStyle = '#08160f'; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill(); g.clip(); g.strokeStyle = '#1b4a33'; g.lineWidth = 2; g.beginPath(); g.arc(c, c, c * 0.5, 0, 7); g.moveTo(c, 0); g.lineTo(c, s); g.moveTo(0, c); g.lineTo(s, c); g.stroke(); paint((x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, c); g.restore(); }
+export function me(g, x, y, a, s) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = GOLD; g.beginPath(); g.moveTo(0, -s * 0.07); g.lineTo(s * 0.05, s * 0.05); g.lineTo(-s * 0.05, s * 0.05); g.fill(); g.restore(); }
 // The edge of the helmet, around the whole view.
-function visor(g, sky) { const { w, h } = sky, r = Math.min(w, h) * 0.24; g.save(); g.beginPath(); g.rect(0, 0, w, h); g.roundRect(5, 5, w - 10, h + r, r); g.fillStyle = '#11131a'; g.fill('evenodd'); g.strokeStyle = '#c89a4a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(6, 6, w - 12, h + r, r); g.stroke(); g.strokeStyle = '#ffffff30'; g.lineWidth = 5; g.beginPath(); g.arc(r + 12, r + 12, r - 6, Math.PI * 1.06, Math.PI * 1.36); g.stroke(); g.restore(); }
+export function visor(g, sky) { const { w, h } = sky, r = Math.min(w, h) * 0.24; g.save(); g.beginPath(); g.rect(0, 0, w, h); g.roundRect(5, 5, w - 10, h + r, r); g.fillStyle = '#11131a'; g.fill('evenodd'); g.strokeStyle = '#c89a4a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(6, 6, w - 12, h + r, r); g.stroke(); g.strokeStyle = '#ffffff30'; g.lineWidth = 5; g.beginPath(); g.arc(r + 12, r + 12, r - 6, Math.PI * 1.06, Math.PI * 1.36); g.stroke(); g.restore(); }
 
-class Place {
+export class Place {
   constructor(scene, sky) {
     this.sky = sky; const G = this.all = new THREE.Group(); G.visible = false; scene.add(G); this.world = new THREE.Group(); G.add(this.world); this.eye = new THREE.Group(); G.add(this.eye); this.u = { t: { value: 0 } }; this.fill = new THREE.DirectionalLight('#dfe8ff', 1.5); this.fill.position.set(0.4, 0.7, 1); G.add(this.fill); this.build(this.world);
   }

@@ -1,11 +1,11 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js'; import { HerdScene, KnockScene } from './scenes2.js'; import { SlingScene, BeamScene, RopeScene, LandScene, TailScene, SongScene } from './scenes3.js';
-const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene, 'dark-knock': KnockScene, herd: HerdScene, sling: SlingScene, beam: BeamScene, rope: RopeScene, land: LandScene, tail: TailScene, song: SongScene };
+import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js'; import { HerdScene, KnockScene } from './scenes2.js'; import { SlingScene, BeamScene, RopeScene, LandScene, TailScene, SongScene } from './scenes3.js'; import { SlideScene, GuardScene, CraneScene, SneakScene } from './scenes4.js';
+const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene, 'dark-knock': KnockScene, herd: HerdScene, sling: SlingScene, beam: BeamScene, rope: RopeScene, land: LandScene, tail: TailScene, song: SongScene, slide: SlideScene, guard: GuardScene, crane: CraneScene, sneak: SneakScene };
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
-const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' }, quiet: { k: 1, col: '#4fd8c4', moss: 1 } }, CREAM = '#fff3d6';
+const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' }, quiet: { k: 1, col: '#4fd8c4', moss: 1 }, ice: { skin: 'ice' } }, CREAM = '#fff3d6';
 const BEHIND = 7;     // the other ship is drawn a little farther away, so that the door is in front of the nose when the ships touch
 const RED = '#ff3420', BLUE = '#2fc4ff', DUST = 220, BOX = 110, BITS = 160;
 const mat = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2, ...more });

@@ -105,7 +105,7 @@ export class Cockpit {
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat('#ffffff', 1, 0, { map: skin })); this.planet.rotation.z = 0.35; this.scene.add(this.planet);
     // The other places of the campaign: worlds with a skin of their own, and suns, the door and the dark star, drawn on a flat square.
     const world = (sea, land, snow) => paper(512, 256, (c, w, h) => { c.fillStyle = sea; c.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = Math.random() * w, y = h * (0.12 + Math.random() * 0.76); c.fillStyle = i % 3 ? land : snow; c.globalAlpha = 0.55; for (const o of [-w, 0, w]) { c.beginPath(); c.ellipse(x + o, y, 14 + Math.random() * 46, 3 + Math.random() * (i % 3 ? 13 : 4), Math.random() * 0.6 - 0.3, 0, 7); c.fill(); } } c.globalAlpha = 1; c.fillStyle = snow; c.fillRect(0, 0, w, 26); c.fillRect(0, h - 26, w, 26); });
-    this.skins = { gas: skin, earth: world('#1f5f9c', '#5c8a4e', '#eef4f8'), sea: world('#17708c', '#2b93a8', '#cfeef2') };
+    this.skins = { gas: skin, earth: world('#1f5f9c', '#5c8a4e', '#eef4f8'), sea: world('#17708c', '#2b93a8', '#cfeef2'), ice: world('#8fc3d8', '#c9e6f0', '#ffffff') };
     this.wonderMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 }, t: { value: 0 }, moss: { value: 0 }, col: { value: new THREE.Color() } },
       vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec2 p;uniform float k,t,moss;uniform vec3 col;
@@ -130,7 +130,7 @@ export class Cockpit {
   // Where the ship is. Without a name: the usual sky.
   place(name) { if (this.where === name) return; this.where = name; this.spot3(); }
   spot3() {
-    const P = { earth: { skin: 'earth', x: 0.35, y: 0.42, s: 1.5 }, sea: { skin: 'sea', x: -0.1, y: 0.1, s: 2.1 }, door: { k: 3, s: 1.75 }, hole: { k: 2, s: 2.3 }, lantern: { k: 1, col: '#ffd27a', s: 1.25, x: 0.35 }, close: { k: 1, col: '#ffc35c', s: 3.6, x: 0.1, y: 0.55 }, sun: { k: 1, col: '#ff5a26', moss: 1, s: 2 }, dawn: { k: 1, col: '#ffcf66', s: 2.3 }, quiet: { k: 1, col: '#4fd8c4', moss: 1, s: 1.7 }, awake: { k: 1, col: '#7ff0dc', s: 1.9 } }[this.where] || {};
+    const P = { earth: { skin: 'earth', x: 0.35, y: 0.42, s: 1.5 }, sea: { skin: 'sea', x: -0.1, y: 0.1, s: 2.1 }, ice: { skin: 'ice', x: 0.2, y: 0.3, s: 2 }, door: { k: 3, s: 1.75 }, hole: { k: 2, s: 2.3 }, lantern: { k: 1, col: '#ffd27a', s: 1.25, x: 0.35 }, close: { k: 1, col: '#ffc35c', s: 3.6, x: 0.1, y: 0.55 }, sun: { k: 1, col: '#ff5a26', moss: 1, s: 2 }, dawn: { k: 1, col: '#ffcf66', s: 2.3 }, quiet: { k: 1, col: '#4fd8c4', moss: 1, s: 1.7 }, awake: { k: 1, col: '#7ff0dc', s: 1.9 } }[this.where] || {};
     const tall = this.tall, unit = tall ? 62 : 74, U = this.wonderMat.uniforms; this.wonder.visible = !!P.k; this.planet.visible = !P.k;
     this.planet.material.map = this.skins[P.skin || 'gas']; this.planet.position.copy(this.at(P.x ?? (tall ? 0.55 : 0.66), P.y ?? 0.72, 380)); this.planet.scale.setScalar(unit * (P.s || 1));
     if (P.k) { U.k.value = P.k; U.moss.value = P.moss || 0; if (P.col) U.col.value.set(P.col); this.wonder.position.copy(this.at(P.x ?? 0, P.y ?? 0.52, 380)); this.wonder.scale.setScalar(unit * P.s); }
