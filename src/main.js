@@ -454,17 +454,19 @@ function steer() {
   const m = Math.max(1, Math.hypot(x, y)); x /= m; y /= m; knob(x, y); if (d) ({ x, y } = push(x, y));
   k.x = x; k.y = y; const b = !q.dry && (typed.has('boost') || q.boost !== undefined); if ('tank' in q.e) { const n = (q.e.call ? q.e.late : q.e.tank).toFixed(2); $('boost').classList.toggle('now', !!q.e.call); if (n !== q.tank) $('boost').style.setProperty('--tank', q.tank = n); } if (b && !k.boost && !q.e.over) { if (!q.e.scene) sfx.whoosh(); buzz(12); } k.boost = b; $('boost').classList.toggle('on', b);
 }
-function letGo() { typed.clear(); knob(0, 0); $('stick').classList.remove('on'); $('boost').classList.remove('on'); if (flying) { flying.drag = null; flying.boost = undefined; Object.assign(flying.e.stick, { x: 0, y: 0, boost: false }); } }
+function letGo() { typed.clear(); knob(0, 0); $('stick').classList.remove('on'); $('boost').classList.remove('on'); if (flying) { flying.drag = flying.peek = null; if (flying.e.peek) flying.e.peek = 0; flying.boost = undefined; Object.assign(flying.e.stick, { x: 0, y: 0, boost: false }); } }
 $('boost').addEventListener('pointerdown', e => { if (!flying || flying.e.over) return; e.preventDefault(); $('boost').setPointerCapture?.(e.pointerId); flying.boost = e.pointerId; });
 // On the joystick the circle jumps to the finger; on the window the place first touched is the middle.
 for (const n of ['stick', 'glass']) {
-  const at = $(n), up = e => { if (flying?.drag?.id === e.pointerId) { flying.drag = null; $('stick').classList.remove('on'); } };
+  const at = $(n), up = e => { if (flying?.peek?.id === e.pointerId) { flying.peek = null; flying.e.peek = 0; } if (flying?.drag?.id === e.pointerId) { flying.drag = null; $('stick').classList.remove('on'); } };
   at.addEventListener('pointerdown', e => {
     if (flying?.e.keys && !flying.e.over) { e.preventDefault(); const own = sky.own(flying.e); if (own.where) flying.e.play(own.pick(e.clientX)); return; }
+    // In the hall a finger on the window only turns the head; the body goes on as the joystick says.
+    if (n === 'glass' && flying && !flying.e.over && sky.own(flying.e)?.peeks) { e.preventDefault(); if (flying.peek) return; at.setPointerCapture?.(e.pointerId); flying.peek = { id: e.pointerId, x0: e.clientX, from: sky.own(flying.e).side }; flying.e.peek = flying.peek.from; return; }
     if (!flying || flying.e.over || flying.drag) return; e.preventDefault(); at.setPointerCapture?.(e.pointerId); const r = $('stick').getBoundingClientRect(), on = n === 'stick';
     flying.drag = { id: e.pointerId, x0: on ? r.left + r.width / 2 : e.clientX, y0: on ? r.top + r.height / 2 : e.clientY, x: e.clientX, y: e.clientY, far: r.width * 0.36 }; $('stick').classList.add('on');
   });
-  at.addEventListener('pointermove', e => { const d = flying?.drag; if (d?.id === e.pointerId) { d.x = e.clientX; d.y = e.clientY; } });
+  at.addEventListener('pointermove', e => { const l = flying?.peek; if (l?.id === e.pointerId) { flying.e.peek = Math.max(-2.7, Math.min(2.7, l.from + (e.clientX - l.x0) / Math.min(innerWidth, 520) * 3.2)); return; } const d = flying?.drag; if (d?.id === e.pointerId) { d.x = e.clientX; d.y = e.clientY; } });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) at.addEventListener(t, up);
 }
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('boost').addEventListener(n, e => { if (flying?.boost === e.pointerId) flying.boost = undefined; });

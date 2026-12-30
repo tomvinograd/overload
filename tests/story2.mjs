@@ -23,7 +23,9 @@ const first = async key => {
   if (key === 'slide') { await hold('e.h > 0', 'the jump'); await up(); }
   if (key === 'guard') { await hold('e.bolts.length > 0 && e.tank < 1', 'the cannon fires'); await up(); }
   if (key === 'crane') { await hold('!!e.fall', 'the piece falls'); await up(); }
-  if (key === 'sneak') { const z = await a('e.z'), [x, y] = await mid('#stick'); await ev('d', x, y); await ev('m', x, y - 20); await ev('m', x, y - 45); await wait(500); await ev('u', x, y - 45); assert(await a('Math.hypot(e.x, e.z)') > 1.5, 'walking'); await hold('e.stick.boost', 'running'); await up(); }
+  if (key === 'sneak') { const z = await a('e.z'), [x, y] = await mid('#stick'); await ev('d', x, y); await ev('m', x, y - 20); await ev('m', x, y - 45); await wait(500); await ev('u', x, y - 45); assert(await a('Math.hypot(e.x, e.z)') > 1.5, 'walking'); await hold('e.stick.boost', 'running'); await up();
+    // A finger on the window turns only the head, and lets go of it again.
+    const w = await put(() => innerWidth), h = await put(() => innerHeight * 0.45), side = () => put(() => overload.sky.own(overload.flying.e).side); await wait(400); const was = await a('[e.x, e.z, e.yaw]'); await ev('d', w * 0.4, h); await ev('m', w * 0.5, h); await ev('m', w * 0.7, h); await wait(400); assert(await side() > 0.5, 'looks to the right'); assert.deepEqual(await a('[e.stick.x, e.stick.y]'), [0, 0]); assert((await a('[e.x, e.z, e.yaw]')).every((v, i) => Math.abs(v - was[i]) < 0.05), 'only the head turns'); await shot('peek'); await ev('m', w * 0.2, h); await wait(400); assert(await side() < -0.3, 'looks to the left'); await ev('u', w * 0.2, h); await wait(900); assert(Math.abs(await side()) < 0.05, 'looks ahead again'); }
   if (key === 'tail') { await hold('e.stick.boost && e.tank < 1', 'boost'); await up(); assert(await a('!e.stick.boost')); }
 };
 // Then a made-up player goes on, three times as fast, until it is won.
