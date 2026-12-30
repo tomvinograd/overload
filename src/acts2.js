@@ -113,8 +113,9 @@ export class Sneak extends Ride {
   get lit() { const { a, w } = this.gaze; return Math.abs(Math.atan2(this.x, Math.max(1, this.z - LOOKS)) - a) < w; }
   move(dt) {
     const k = this.stick, run = k.boost && this.tank > 0 && Math.hypot(k.x, k.y) > 0.2, v = run ? RUN : STEP; this.run = run; this.tank = clamp(this.tank + (run ? -dt / 2.2 : dt / 5), 0, 1);
-    this.yaw += this.turn * 1.9 * dt; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), go = clamp(this.nose, -0.6, 1) * v; this.vel = { x: s * go, y: 0, z: -c * go }; this.x = clamp(this.x + this.vel.x * dt, -HALL, HALL); this.z = clamp(this.z + this.vel.z * dt, SPARK - 5, 8); for (const p of this.posts) { const x = this.x - p.x, z = this.z - p.z, d = Math.hypot(x, z), m = p.r + 2; if (d < m) { this.x = p.x + x / d * m; this.z = p.z + z / d * m; } }
-    const step = Math.abs(go) * dt; this.bob += step; if (Math.floor(this.bob / 4.5) !== Math.floor((this.bob - step) / 4.5)) this.event('step', run); this.y = 5 + Math.sin(this.bob * 1.4) * 0.16; this.pitch = 0.02; this.roll = -this.turn * 0.03;
+    // The joystick only walks: ahead is where the pilot looks, left and right are steps to the side. Only a finger on the window turns the view (yaw, see main.js).
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), m1 = Math.max(1, Math.hypot(this.turn, this.nose)), ahead = this.nose / m1 * v, aside = this.turn / m1 * v, go = Math.hypot(ahead, aside); this.vel = { x: s * ahead + c * aside, y: 0, z: -c * ahead + s * aside }; this.x = clamp(this.x + this.vel.x * dt, -HALL, HALL); this.z = clamp(this.z + this.vel.z * dt, SPARK - 5, 8); for (const p of this.posts) { const x = this.x - p.x, z = this.z - p.z, d = Math.hypot(x, z), m = p.r + 2; if (d < m) { this.x = p.x + x / d * m; this.z = p.z + z / d * m; } }
+    const step = go * dt; this.bob += step; if (Math.floor(this.bob / 4.5) !== Math.floor((this.bob - step) / 4.5)) this.event('step', run); this.y = 5 + Math.sin(this.bob * 1.4) * 0.16; this.pitch = 0.02; this.roll = -this.turn * 0.03;
     // It hears running, and then looks there. Otherwise it looks here and there.
     this.noise = clamp(this.noise + (run ? dt * this.set.ears : -dt * 0.7), 0, 1); if (this.noise >= 1 && !this.heard) { this.heard = 1.8; this.noise = 0; this.event('heard'); } const fast = this.set.quick * (this.got ? 1.3 : 1) * (this.heard ? 2.2 : 1); if (this.heard) { this.heard = Math.max(0, this.heard - dt); this.goalX = this.x; }
     const d = this.goalX - this.g; if (Math.abs(d) < 1.5) { if ((this.hold -= dt) <= 0) { this.goalX = this.rnd() < this.set.keen ? clamp(this.x + (this.rnd() - 0.5) * 20, -HALL, HALL) : (this.rnd() - 0.5) * 2 * HALL; this.hold = 0.2 + this.rnd() * 0.7; } } else this.g += Math.sign(d) * Math.min(Math.abs(d), fast * dt);
@@ -122,7 +123,7 @@ export class Sneak extends Ride {
     // Whoever stays in one place gets overgrown.
     if (Math.hypot(this.x - this.stood.x, this.z - this.stood.z) > 8) { this.stood = { x: this.x, z: this.z }; this.stay = 0; } else this.stay += dt; const grown = this.stay > MOSSY;
     if (this.seen >= 1 || grown) { this.seen = this.stay = 0; this.safe = 0; this.lose(grown ? 'The moss got you' : 'It saw you'); if (this.over) return; Object.assign(this, this.safeAt); this.safe = 2.5; this.g = this.x > 0 ? -HALL : HALL; this.goalX = this.g; this.hold = 0.5; return; }
-    if (Math.hypot(this.x - this.end.x, this.z - this.end.z) < 6) { if (this.got) return this.win(); this.got = true; this.yaw = Math.PI; this.safe = 2; this.g = this.goalX = this.x > 0 ? -HALL : HALL; this.event('spark'); }
+    if (Math.hypot(this.x - this.end.x, this.z - this.end.z) < 6) { if (this.got) return this.win(); this.got = true; this.safe = 2; this.g = this.goalX = this.x > 0 ? -HALL : HALL; this.event('spark'); }
   }
   done() { const far = -SPARK, k = clamp(this.got ? 1 - -this.z / far : -this.z / far, 0, 1); return (this.got ? 0.5 : 0) + k * 0.5; }
   hud() { return [String(Math.ceil(Math.hypot(this.x - this.end.x, this.z - this.end.z))), this.got ? 'to the door' : 'to the spark']; }
