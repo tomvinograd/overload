@@ -126,6 +126,7 @@ export class Rope extends Ride {
 }
 
 // ---- 4. The landing: Engine pushes up, the stick pushes to the sides. Softly onto the rocks, between giant waves that come from ahead. ----
+// A rock counts only when the ship was on it and then got away, higher than the waves (from the last one: up to space). Hit before that, the same rock has to be landed on again. got: was on the rock, not away yet.
 export const PADS = [{ x: -14, y: 9, z: -96, w: 10.5 }, { x: 34, y: 14, z: -196, w: 9 }], UP = 150, WAVE = 30, FROM = -470;
 export class Land extends Ride {
   constructor(set, ...a) { super('land', set, ...a); this.back = { x: 190, y: 190, z: -640 }; this.at = 0; this.tank = 1; this.years = 0; this.from = this.rnd() * set.every; this.start(); }
@@ -136,23 +137,25 @@ export class Land extends Ride {
   // Seconds until a wave reaches a place.
   until(z) { let best = 99; for (const c of this.crests()) { const d = z - 28 - c; if (d > 0) best = Math.min(best, d / WAVE); } return best; }
   get pad() { return PADS[this.at]; }
+  get last() { return this.at === PADS.length - 1; }
+  get clear() { return this.last ? UP : this.set.high + 12; }
   // The wind: it swings from side to side.
   get wind() { return this.set.wind * (Math.sin(this.t * 0.45) + 0.5 * Math.sin(this.t * 1.13 + 1)); }
   move(dt) {
     const k = this.stick, v = this.vel, p = this.pad; this.years += dt * this.set.rate; this.burn = k.boost && this.tank > 0; if (this.burn && !(this.tank = Math.max(0, this.tank - dt / this.set.fuel))) this.event('empty');
     // The nose turns to the rock by itself, and looks down at it.
-    const l = p || PADS.at(-1), dx = l.x - this.x, dz = this.z - l.z, far = Math.hypot(dx, dz); this.toward(p && far > 15 && !this.down ? Math.atan2(dx, dz) : this.yaw, this.down || !p ? 0.22 : -clamp(Math.atan2(this.y - l.y, far + 4) * 0.86, 0.1, 1.02), Math.min(1, dt * 2)); this.roll = -this.turn * 0.12;
-    if (this.down) { this.stay += dt; this.tank = Math.min(1, this.tank + dt * 0.5); if (this.stay > 0.7 && !this.got) { this.got = true; this.event('pick', this.at); this.at++; } if (this.burn && this.got) { this.down = false; v.y = 5; this.y += 0.8; } if (this.water(this.z) > this.y) this.crash('The wave'); return; }
+    const l = p || PADS.at(-1), dx = l.x - this.x, dz = this.z - l.z, far = Math.hypot(dx, dz); this.toward(far > 15 && !this.down && !this.got ? Math.atan2(dx, dz) : this.yaw, this.down || this.got ? 0.22 : -clamp(Math.atan2(this.y - l.y, far + 4) * 0.86, 0.1, 1.02), Math.min(1, dt * 2)); this.roll = -this.turn * 0.12;
+    if (this.down) { this.stay += dt; this.tank = Math.min(1, this.tank + dt * 0.5); if (this.stay > 0.7 && !this.got) { this.got = true; this.event('pick', this.at); } if (this.burn && this.got) { this.down = false; v.y = 5; this.y += 0.8; } if (this.water(this.z) > this.y) this.crash('The wave'); return; }
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), P = this.set.side; v.x += ((c * k.x + s * k.y) * P + this.wind) * dt; v.z += (s * k.x - c * k.y) * P * dt; v.y += (this.burn ? this.set.push : 0) * dt - this.set.pull * dt; const e = Math.exp(-0.45 * dt); v.x *= e; v.z *= e; v.y *= Math.exp(-0.2 * dt);
-    this.x = clamp(this.x + v.x * dt, -90, 110); this.z = clamp(this.z + v.z * dt, -290, 60); const was = this.y; this.y += v.y * dt; if (this.y > UP) { if (!p) return this.win(); this.y = UP; v.y = Math.min(0, v.y); }
-    for (const q of PADS) { const d = Math.hypot(this.x - q.x, this.z - q.z); if (d > q.w || this.y > q.y + 3) continue; if (was < q.y) return this.crash('Into the rock'); if (Math.hypot(v.x, v.y, v.z) > this.set.soft) return this.crash('Too fast'); this.y = q.y + 3; if (q !== p) { v.y = Math.max(0, v.y); v.x *= 0.9; v.z *= 0.9; continue; } this.vel = { x: 0, y: 0, z: 0 }; this.down = true; this.stay = 0; this.got = false; this.event('down'); return; }
+    this.x = clamp(this.x + v.x * dt, -90, 110); this.z = clamp(this.z + v.z * dt, -290, 60); const was = this.y; this.y += v.y * dt; if (this.got && this.y >= this.clear) { if (this.last) return this.win(); this.at++; this.got = false; this.event('away'); return; } if (this.y > UP) { this.y = UP; v.y = Math.min(0, v.y); }
+    for (const q of PADS) { const d = Math.hypot(this.x - q.x, this.z - q.z); if (d > q.w || this.y > q.y + 3) continue; if (was < q.y) return this.crash('Into the rock'); if (Math.hypot(v.x, v.y, v.z) > this.set.soft) return this.crash('Too fast'); this.y = q.y + 3; if (q !== p || this.got) { v.y = Math.max(0, v.y); v.x *= 0.9; v.z *= 0.9; continue; } this.vel = { x: 0, y: 0, z: 0 }; this.down = true; this.stay = 0; this.got = false; this.event('down'); return; }
     if (this.water(this.z) > this.y - 1.5) this.crash(this.water(this.z) > 12 ? 'The wave' : 'Into the water');
   }
-  crash(why) { this.safe = 0; this.lose(why); if (!this.over) this.start(); }
+  crash(why) { this.safe = 0; this.lose(this.got ? why + '! The same rock again' : why); if (!this.over) this.start(); }
   get fast() { return Math.hypot(this.vel.x, this.vel.y, this.vel.z) > this.set.soft; }
   // Where the ship comes down if nothing changes much: a mark on the ground.
   get touch() { const v = this.vel, h = Math.max(0, this.y - (this.pad?.y ?? 0) - 3), t = Math.min(1.6, h / Math.max(4, -v.y)); return { x: this.x + v.x * t, z: this.z + v.z * t }; }
-  done() { return clamp((this.at + (this.at > 1 ? soft(20, UP, this.y) : 0)) / 3, 0, 1); }
+  done() { return clamp((this.at + (this.got ? 0.5 + 0.45 * soft(20, this.clear, this.y) : 0)) / PADS.length, 0, 1); }
   hud() { return ['+' + Math.round(this.years), 'years at home']; }
 }
 
