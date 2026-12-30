@@ -44,7 +44,7 @@ export class Sling extends Ride {
     if (this.wait) { if ((this.wait -= dt) > 0) return; this.wait = 0; if (this.next) { this.next = false; if (this.at === SPACE.length - 1) return this.win(); this.at++; this.ready(); } else if (!this.throws) this.fail(); else this.ready(true); return; }
     if (!this.fly) {
       const g = this.b.goal, y0 = Math.atan2(g[0], -g[2]); this.yaw = y0 + clamp(this.yaw - y0 + this.turn * 0.62 * dt, -1.3, 1.3); this.pitch = clamp(this.pitch + this.nose * 0.55 * dt, -1, 1); this.roll = -this.turn * 0.08;
-      if (k.boost) { this.hold += dt; const q = this.hold / 1.7 % 2; this.power = q < 1 ? q : 2 - q; this.tank = this.power; } else if (this.hold > 0.12) { const q = this.start(); this.last = { yaw: this.yaw, pitch: this.pitch, power: this.power }; this.x = this.y = this.z = 0; this.vel = { x: q.vx, y: q.vy, z: q.vz }; this.fly = true; this.throws--; this.hold = this.tank = 0; this.trail = []; this.event('throw'); } else { this.hold = 0; this.power = this.tank = 0; }
+      if (k.boost) { this.hold += dt; const q = this.hold / this.set.quick % 2; this.power = q < 1 ? q : 2 - q; this.tank = this.power; } else if (this.hold > 0.12) { const q = this.start(); this.last = { yaw: this.yaw, pitch: this.pitch, power: this.power }; this.x = this.y = this.z = 0; this.vel = { x: q.vx, y: q.vy, z: q.vz }; this.fly = true; this.throws--; this.hold = this.tank = 0; this.trail = []; this.event('throw'); } else { this.hold = 0; this.power = this.tank = 0; }
       return;
     }
     const v = this.vel, q = { x: this.x, y: this.y, z: this.z, vx: v.x, vy: v.y, vz: v.z }; let end = ''; for (let i = 0; i < 2 && !end; i++) end = this.go(q, dt / 2, this.t, k.x * 9, k.y * 9); Object.assign(this, { x: q.x, y: q.y, z: q.z }); Object.assign(v, { x: q.vx, y: q.vy, z: q.vz });
@@ -59,9 +59,9 @@ export class Sling extends Ride {
 // / and \ are mirrors, < and > are prisms (the light goes on, and also turns, like / and \). o: a lock to light. #: stone. row: where the light comes in, from the left.
 export const BOARDS = [
   { row: 3, map: ['...o/.', '......', '.\\.\\..', '.\\....', '#.....', '....#.', '......', '...#..'] },
-  { row: 4, map: ['.#/...', '.#....', '...#.#', '#.....', '..../.', '.\\.../', './..\\o', '.....o'] },
-  { row: 4, map: ['......', '#..<..', '....#.', '\\o/.#.', '\\..o..', '#./\\..', '#.....', '../...'] },
-  { row: 3, map: ['..\\.o/', '...\\.\\', '.#o..#', '/.....', '<.\\/o.', '.../.#', '.##...', '....#.'] },
+  { row: 4, map: ['\\o./#.', '..#...', '../.o/', '..#..#', '...\\//', '>o..#.', '>..../', '......'] },
+  { row: 3, map: ['o.....', '...###', '/..../', '.././.', '....#.', '..>./.', '#\\\\...', './..o/'] },
+  { row: 4, map: ['/...##', '......', 'o\\/...', '/\\.\\..', '..../.', '../.\\.', '..###.', '.../..'] },
 ];
 export function trace(map, row) {
   const lines = [], hit = new Set(), used = new Set(), seen = new Set(), q = [[-1, row, 1, 0]];
@@ -76,13 +76,13 @@ const FLIP = { '/': '\\', '\\': '/', '<': '>', '>': '<' };
 export const ROUND = 55, CELL = 11;     // how far away the mirrors hang, and how far from each other
 export const place = (x, y, r = ROUND) => { const a = (x - 2.5) * CELL / ROUND; return { x: Math.sin(a) * r, y: (3.5 - y) * CELL * r / ROUND, z: -Math.cos(a) * r, a }; };
 export class Beam extends Ride {
-  constructor(set, ...a) { super('beam', set, ...a); this.lives = 0; this.at = -1; this.back = { x: 0, y: 30, z: -480 }; this.board(); this.yaw = -0.3; }
-  board() { const b = BOARDS[++this.at]; this.row = b.row; this.map = b.map.map(l => [...l]); this.list = []; this.map.forEach((r, y) => r.forEach((c, x) => { if (FLIP[c]) this.list.push([x, y]); })); this.locks = this.map.flat().filter(c => c === 'o').length; this.idle = 0; this.hint = ''; this.turned = {}; this.wait = 0; this.light(); }
+  constructor(set, ...a) { super('beam', set, ...a); this.at = -1; this.back = { x: 0, y: 30, z: -480 }; this.board(); this.yaw = -0.3; }
+  board() { const b = BOARDS[++this.at]; this.row = b.row; this.map = b.map.map(l => [...l]); this.list = []; this.map.forEach((r, y) => r.forEach((c, x) => { if (FLIP[c]) this.list.push([x, y]); })); this.locks = this.map.flat().filter(c => c === 'o').length; this.idle = 0; this.hint = ''; this.turned = {}; this.wait = 0; this.out = false; this.light(); this.turns = this.missing().length + this.set.spare; }
   light() { this.beam = trace(this.map, this.row); }
   // The mirror in the middle of the window.
   get aim() { let best = null, d = 0.13; for (const [x, y] of this.list) { const p = place(x, y), k = Math.hypot(p.a - this.yaw, Math.atan2(p.y, ROUND) - this.pitch); if (k < d) { d = k; best = [x, y]; } } return best; }
   flip(x, y) {
-    const c = this.map[y][x], id = x + ',' + y; this.map[y][x] = FLIP[c]; this.turned[id] = this.t; const was = this.beam.hit.size; if (this.hint === id) { this.hint = ''; this.idle = this.set.help * 0.7; } this.light(); this.event('turn', this.beam.hit.size > was); if (this.beam.hit.size === this.locks) { this.wait = 1.8; this.hint = ''; this.event('board', this.at); }
+    const c = this.map[y][x], id = x + ',' + y; this.map[y][x] = FLIP[c]; this.turned[id] = this.t; const was = this.beam.hit.size; if (this.hint === id) { this.hint = ''; this.idle = this.set.help * 0.7; } this.light(); this.event('turn', this.beam.hit.size > was); if (this.beam.hit.size === this.locks) { this.wait = 1.8; this.hint = ''; this.event('board', this.at); } else if (!--this.turns) { this.wait = 1; this.out = true; }
   }
   // The turns that are still missing, on the shortest way to light everything.
   missing() { const l = this.list; let best = null; for (let b = 0; b < 1 << l.length; b++) { const n = l.filter((_, i) => b >> i & 1); if (best && n.length >= best.length) continue; const m = this.map.map(r => [...r]); for (const [x, y] of n) m[y][x] = FLIP[m[y][x]]; if (trace(m, this.row).hit.size === this.locks) best = n; } return best; }
@@ -90,27 +90,29 @@ export class Beam extends Ride {
     const k = this.stick; this.yaw = clamp(this.yaw + this.turn * 0.95 * dt, -0.75, 0.75); this.pitch = clamp(this.pitch + this.nose * 0.9 * dt, -0.72, 0.72); this.roll = -this.turn * 0.06;
     // Without a hand on the stick the nose settles on the mirror it looks at.
     const a = this.aim; if (a && Math.hypot(k.x, k.y) < 0.15) { const p = place(...a), q = Math.min(1, dt * 4); this.yaw += (p.a - this.yaw) * q; this.pitch += (Math.atan2(p.y, ROUND) - this.pitch) * q; }
-    if (this.wait) { if ((this.wait -= dt) <= 0) { this.wait = 0; if (this.at === BOARDS.length - 1) this.win(); else this.board(); } return; }
+    if (this.wait) { if ((this.wait -= dt) <= 0) { this.wait = 0; if (this.out) { this.safe = 0; this.lose('No turns left'); if (!this.over) { this.at--; this.board(); } } else if (this.at === BOARDS.length - 1) this.win(); else this.board(); } return; }
     if (k.boost && !this.was && a) this.flip(...a); this.was = k.boost; this.idle += dt; if (this.idle > this.set.help && !this.hint) this.hint = this.missing()?.[0]?.join() || '';
   }
-  done() { return (this.at + (this.wait || this.arrived ? 1 : 0)) / BOARDS.length; }
-  hud() { return [`${this.beam.hit.size}/${this.locks}`, 'lights on']; }
+  done() { return (this.at + ((this.wait && !this.out) || this.arrived ? 1 : 0)) / BOARDS.length; }
+  hud() { return [String(this.turns), this.turns === 1 ? 'turn left' : 'turns left']; }
 }
 
 // ---- 3. The rope: hold it to swing under the next stone, let go to fly. ----
 export class Rope extends Ride {
   constructor(set, ...a) {
-    super('rope', set, ...a); this.space = { x: 0, y: 70, z: -999 }; const R = this.rnd; this.stones = []; let z = -40, y = 66, side = R() < 0.5 ? 1 : -1; for (let i = 0; z > -set.far - 90; i++) { side = -side; this.stones.push({ x: i ? side * (3 + R() * 11) : 0, y, z, r: 3.6 + R() * 2, look: i % 3, i }); z -= set.gap * (0.88 + R() * 0.24); y = clamp(y + (R() - 0.5) * 20, 58, 78); }
+    super('rope', set, ...a); this.space = { x: 0, y: 70, z: -999 }; const R = this.rnd; this.stones = []; this.tank = 1; let z = -40, y = 66, side = R() < 0.5 ? 1 : -1; for (let i = 0; z > -set.far - 90; i++) { side = -side; this.stones.push({ x: i ? side * (3 + R() * 11) : 0, y, z, r: 3.6 + R() * 2, look: i % 3, i }); z -= set.gap * (0.88 + R() * 0.24); y = clamp(y + (R() - 0.5) * 20, 58, 78); }
     // Burning stones hang low, where a swing goes through.
-    this.hot = []; for (let i = 3; i < this.stones.length - 2; i += 1 + Math.floor(R() * 2)) { const a = this.stones[i], b = this.stones[i + 1], k = 0.3 + R() * 0.5; this.hot.push({ x: a.x + (b.x - a.x) * k + (R() < 0.5 ? -1 : 1) * (2 + R() * 8), y: 24 + R() * 26, z: a.z + (b.z - a.z) * k, r: 4 + R() * 2, look: i % 3 }); }
+    this.hot = []; for (let i = 3; i < this.stones.length - 1; i += R() < set.calm ? 2 : 1) { const a = this.stones[i], b = this.stones[i + 1], k = 0.3 + R() * 0.5; const x = a.x + (b.x - a.x) * k + (R() < 0.5 ? -1 : 1) * (2 + R() * 6); this.hot.push({ x, X: x, way: 4 + R() * 7, fast: 0.7 + R() * 0.7, from: R() * 6, y: 24 + R() * 26, z: a.z + (b.z - a.z) * k, r: 4 + R() * 2, look: i % 3 }); }
     this.hang(this.stones[0]);
   }
-  hang(q) { this.last = q; this.hook = q; Object.assign(this, { x: q.x, y: q.y - 18, z: q.z + 31, L: 36, wait: true, ready: false }); this.vel = { x: 0, y: 0, z: 0 }; this.yaw = 0; this.pitch = 0.2; }
+  hang(q) { this.last = q; this.hook = q; Object.assign(this, { x: q.x, y: q.y - 18, z: q.z + 31, L: 36, wait: true, ready: false, tank: 1 }); this.vel = { x: 0, y: 0, z: 0 }; this.yaw = 0; this.pitch = 0.2; }
   // The stone that the rope would take now: ahead and above.
   get aim() { let best = null, d = 1e9; for (const q of this.stones) { const x = q.x - this.x, y = q.y - this.y, z = this.z - q.z; if (z < 9 || y < 4 || Math.hypot(x, y, z) > 72) continue; const k = Math.hypot(z - 36, (y - 24) * 0.5, x * 0.5); if (k < d) { d = k; best = q; } } return best; }
   move(dt) {
     const k = this.stick, v = this.vel, hold = k.boost, to = Math.min(1, dt * 4);
     if (this.wait) { if (!hold) this.ready = true; if (!hold || !this.ready) return; this.wait = false; this.held = true; this.event('hook'); }
+    // The rope holds only for a moment; it has to be let go and thrown again.
+    this.tank = this.hook ? Math.max(0, this.tank - dt / this.set.grip) : 1; for (const o of this.hot) o.x = o.X + Math.sin(this.t * o.fast + o.from) * o.way; if (this.hook && !this.tank) { this.hook = null; this.event('snap'); }
     if (hold && !this.hook && !this.held) { const q = this.aim; if (q) { this.hook = this.last = q; this.L = Math.hypot(q.x - this.x, q.y - this.y, q.z - this.z); this.held = true; this.event('hook'); } } if (!hold) { if (this.hook) { this.event('free'); if (v.z < 0) { v.z *= 1.05; v.y = v.y * 1.05 + 4; } } this.hook = null; this.held = false; }
     v.y -= this.set.pull * dt; v.x += (k.x * 30 - v.x * 0.7) * dt; if (Math.abs(this.x) > 30) v.x -= Math.sign(this.x) * 60 * dt; this.x += v.x * dt; this.y += v.y * dt; this.z += v.z * dt; const q = this.hook;
     if (q) { this.L = Math.max(24, this.L - 5 * dt); const x = this.x - q.x, y = this.y - q.y, z = this.z - q.z, d = Math.hypot(x, y, z); if (d > this.L) { const a = x / d, b = y / d, c = z / d, n = v.x * a + v.y * b + v.z * c; this.x = q.x + a * this.L; this.y = q.y + b * this.L; this.z = q.z + c * this.L; if (n > 0) { v.x -= n * a; v.y -= n * b; v.z -= n * c; } } if (y < 0 && v.z > -46) v.z += (v.z <= 0 ? -9 : 9) * dt; }
@@ -124,22 +126,24 @@ export class Rope extends Ride {
 }
 
 // ---- 4. The landing: Engine pushes up, the stick pushes to the sides. Softly onto the rocks, between giant waves that come from ahead. ----
-export const PADS = [{ x: -14, y: 9, z: -96, w: 13 }, { x: 34, y: 14, z: -196, w: 12 }], UP = 150, WAVE = 30, FROM = -470;
+export const PADS = [{ x: -14, y: 9, z: -96, w: 10.5 }, { x: 34, y: 14, z: -196, w: 9 }], UP = 150, WAVE = 30, FROM = -470;
 export class Land extends Ride {
-  constructor(set, ...a) { super('land', set, ...a); this.back = { x: 190, y: 190, z: -640 }; this.at = 0; this.tank = 1; this.years = 0; this.start(); }
+  constructor(set, ...a) { super('land', set, ...a); this.back = { x: 190, y: 190, z: -640 }; this.at = 0; this.tank = 1; this.years = 0; this.from = this.rnd() * set.every; this.start(); }
   start() { const p = PADS[this.at]; this.x = p ? p.x * 0.3 : 0; this.y = 112; this.z = (p?.z ?? -196) + 88; this.vel = { x: 0, y: -4, z: 0 }; this.down = this.got = false; this.tank = Math.max(this.tank, 0.75); this.stay = 0; this.yaw = p ? Math.atan2(p.x - this.x, this.z - p.z) : 0; this.pitch = -0.6; this.face(); }
   // The waves come from far ahead (-z) toward the pilot. crest: where the next top is, for a place.
-  crests(t = this.t) { const s = this.set.every * WAVE, a = FROM + (t + this.set.every * 0.45) * WAVE % s; return [a - s, a, a + s, a + 2 * s]; }
+  crests(t = this.t) { const s = this.set.every * WAVE, a = FROM + (t + this.from) * WAVE % s; return [a - s, a, a + s, a + 2 * s]; }
   water(z, t = this.t) { let h = 1; for (const c of this.crests(t)) { const d = z - c; h += this.set.high * Math.exp(-((d / (d > 0 ? 16 : 34)) ** 2)); } return h; }
   // Seconds until a wave reaches a place.
   until(z) { let best = 99; for (const c of this.crests()) { const d = z - 28 - c; if (d > 0) best = Math.min(best, d / WAVE); } return best; }
   get pad() { return PADS[this.at]; }
+  // The wind: it swings from side to side.
+  get wind() { return this.set.wind * (Math.sin(this.t * 0.45) + 0.5 * Math.sin(this.t * 1.13 + 1)); }
   move(dt) {
     const k = this.stick, v = this.vel, p = this.pad; this.years += dt * this.set.rate; this.burn = k.boost && this.tank > 0; if (this.burn && !(this.tank = Math.max(0, this.tank - dt / this.set.fuel))) this.event('empty');
     // The nose turns to the rock by itself, and looks down at it.
     const l = p || PADS.at(-1), dx = l.x - this.x, dz = this.z - l.z, far = Math.hypot(dx, dz); this.toward(p && far > 15 && !this.down ? Math.atan2(dx, dz) : this.yaw, this.down || !p ? 0.22 : -clamp(Math.atan2(this.y - l.y, far + 4) * 0.86, 0.1, 1.02), Math.min(1, dt * 2)); this.roll = -this.turn * 0.12;
     if (this.down) { this.stay += dt; this.tank = Math.min(1, this.tank + dt * 0.5); if (this.stay > 0.7 && !this.got) { this.got = true; this.event('pick', this.at); this.at++; } if (this.burn && this.got) { this.down = false; v.y = 5; this.y += 0.8; } if (this.water(this.z) > this.y) this.crash('The wave'); return; }
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), P = this.set.side; v.x += (c * k.x + s * k.y) * P * dt; v.z += (s * k.x - c * k.y) * P * dt; v.y += (this.burn ? this.set.push : 0) * dt - this.set.pull * dt; const e = Math.exp(-0.45 * dt); v.x *= e; v.z *= e; v.y *= Math.exp(-0.2 * dt);
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), P = this.set.side; v.x += ((c * k.x + s * k.y) * P + this.wind) * dt; v.z += (s * k.x - c * k.y) * P * dt; v.y += (this.burn ? this.set.push : 0) * dt - this.set.pull * dt; const e = Math.exp(-0.45 * dt); v.x *= e; v.z *= e; v.y *= Math.exp(-0.2 * dt);
     this.x = clamp(this.x + v.x * dt, -90, 110); this.z = clamp(this.z + v.z * dt, -290, 60); const was = this.y; this.y += v.y * dt; if (this.y > UP) { if (!p) return this.win(); this.y = UP; v.y = Math.min(0, v.y); }
     for (const q of PADS) { const d = Math.hypot(this.x - q.x, this.z - q.z); if (d > q.w || this.y > q.y + 3) continue; if (was < q.y) return this.crash('Into the rock'); if (Math.hypot(v.x, v.y, v.z) > this.set.soft) return this.crash('Too fast'); this.y = q.y + 3; if (q !== p) { v.y = Math.max(0, v.y); v.x *= 0.9; v.z *= 0.9; continue; } this.vel = { x: 0, y: 0, z: 0 }; this.down = true; this.stay = 0; this.got = false; this.event('down'); return; }
     if (this.water(this.z) > this.y - 1.5) this.crash(this.water(this.z) > 12 ? 'The wave' : 'Into the water');

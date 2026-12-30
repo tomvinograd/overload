@@ -381,7 +381,7 @@ function flightEvent(type, x) {
   if (type === 'missed') { if (trip) saga.on.missed++; sfx.clunk(); note(e.sea ? 'Missed. The map floats on' : e.spare < 0 ? 'Too many missed' : e.spare ? `Missed. ${e.spare} to spare` : 'Do not miss another', e.sea || e.spare > 0 ? '' : 'bad'); }
   if (type === 'throw') { sfx.whoosh(); sfx.thump(); buzz(30); sky.shake = 1; } if (type === 'crash') { sfx.hurt(); buzz([80, 40, 80]); sky.shake = 1.7; crack(0.3); sky.burst({ x: e.f.x * 8, y: e.f.y * 8, z: e.f.z * 8 }, '#ffb060', 70, 24); note('Into the planet', 'bad'); } if (type === 'lost') { sfx.clunk(); note('Lost in space', ''); } if (type === 'goal') { sfx.gold(); buzz(30); flash(PAPER, 0.35); note(x + ' is behind you', ''); }
   if (type === 'turn') { sfx.click(); buzz(12); if (x) sfx.done(); } if (type === 'board') { sfx.gold(); sfx.clunk(); buzz([30, 40, 30]); note(['One lock open', 'Two locks open', 'Three locks open', 'The door opens'][x], ''); }
-  if (type === 'hook') { sfx.grab(); buzz(10); } if (type === 'free') sfx.whoosh();
+  if (type === 'hook') { sfx.grab(); buzz(10); } if (type === 'free') sfx.whoosh(); if (type === 'snap') { sfx.snap(); buzz(40); note('The rope slipped', 'bad'); }
   if (type === 'down') { sfx.clunk(); buzz(30); sky.shake = 0.8; note('Soft landing', ''); } if (type === 'pick') { x ? sfx.knock() : sfx.done(); note(trip.t.picks[x], ''); }
   if (type === 'take') { sfx.grab(); buzz(12); sky.burst(x, '#a9f08a', 26, 16); } if (type === 'eat') { sfx.color(e.fed % 4); sky.burst(x, '#a9f08a', 6, 12); } if (type === 'cut' && x) { sfx.snap(); buzz(40); note('A stone cut the tail', 'bad'); }
   if (type === 'beat') sfx.beat(x % 4 ? 0.22 : 0.42); if (type === 'note') { sfx.color(x.n); buzz(8); const p = sky.own(e).where?.[x.n]; if (p) sky.burst(p, SEQ[x.n].css, x.good ? 18 : 8, 9); } if (type === 'late') buzz(25);
@@ -408,7 +408,7 @@ function flightEvent(type, x) {
 function landed() { const q = flying; letGo(); if (q.trip?.t.years) saga.y2 = Math.max(q.trip.t.years[0], Math.min(q.trip.t.years[1], Math.round(q.e.years))); $('duty').hidden = true; if (q.e.mate) sfx.clunk(); sfx.win(); if (!QUIET.includes(q.e.scene)) { sfx.whoosh(); engineHum(1); } buzz([40, 60, 40]); note(q.e.scene === 'dark' ? q.e.map.notes[2] : 'You made it', q.e.scene === 'dark' ? '' : 'good'); setTimeout(() => { if (flying === q) q.trip.won(); }, 1500); }
 function crashed() {
   const q = flying, { e } = q, score = Math.floor(e.score), record = !q.trip && score > q.best; if (record) store.set('Fly' + flown, score);
-  if (['song', 'sling'].includes(e.scene)) { saga.on.lost++; letGo(); sfx.lose(); engineHum(0); setTimeout(() => { if (flying === q) q.trip.lost(); }, 900); return; }
+  if (['song', 'sling', 'beam'].includes(e.scene)) { if (e.scene !== 'beam') saga.on.lost++; letGo(); sfx.lose(); engineHum(0); setTimeout(() => { if (flying === q) q.trip.lost(); }, 900); return; }
   letGo(); $('duty').hidden = true; sfx.boom(); buzz([200, 60, 300]); flash('#fff', 0.95); crack(0.85); sky.shake = 2.2; engineHum(0); q.lock?.release().catch(() => {}); const name = { easy: 'Easy', normal: 'Normal', hard: 'Hard' }[flown];
   setTimeout(() => {
     if (flying !== q) return; if (q.trip) return q.trip.lost(); $('landtitle').textContent = record ? 'New record' : 'Ship lost'; $('landwhy').textContent = `You reached sector ${e.sector} on ${name}.` + (record ? '' : ` Your best is ${points(q.best)}.`);
