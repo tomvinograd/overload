@@ -113,34 +113,34 @@ export const TRIPS = {
   tunnel: { kind: 'tunnel', name: 'Inside', to: 'New stars', goal: 'lantern', place: 'door', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#5b3a8c' }, fly: { speed: 74, far: 3700, bend: 0.0055, gap: 200, hole: 8.2, tight: 6 },
     pages: [['', 'The ship slides over the edge. All the stars go out at once.'], ['Tobi', 'We are inside. Do not ask me where that is. Take the stick, and please touch nothing.']],
     beats: [[0.2, 'Maya', 'Will you be gone long?'], [0.36, 'You', 'Tobi, did you hear that? That was Maya.'], [0.6, 'Tobi', 'Somebody is knocking. Three times. But there is nobody out there.', 'knock'], [0.94, 'Tobi', 'I see stars! New ones!']] },
-  lasthome: { duty: { every: 4.5, time: 7 }, name: 'Play it loud', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 285, speed: 84, aim: 1.15, drift: 9, far: 3700, rings: 7, sway: 15, guards: 5 },
+  lasthome: { duty: { every: 4.5, time: 7 }, name: 'Play it loud', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 228, speed: 84, aim: 1.61, drift: 7, far: 4550, rings: 6, spare: 3, sway: 15, guards: 5 },
     pages: [['Tobi', 'The moss is breaking, but the song has to be played from close by. You fly. And do what the console asks. Both at once.'], ['', 'You put one hand on the stick, and the other on the console.']],
     beats: [[0.3, 'Tobi', 'It hears us!'], [0.6, 'Maya', 'The sky is turning yellow. What are you doing up there?'], [0.8, 'You', 'Coming home.']] },
-  lastfriend: { duty: { every: 4.5, time: 7 }, name: 'Pull', to: 'The way out', goal: 'lantern', place: 'hole', look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 285, speed: 84, aim: 1.15, drift: 9, far: 3700, rings: 7, sway: 15, guards: 5 },
+  lastfriend: { duty: { every: 4.5, time: 7 }, name: 'Pull', to: 'The way out', goal: 'lantern', place: 'hole', look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 228, speed: 84, aim: 1.61, drift: 7, far: 4550, rings: 6, spare: 3, sway: 15, guards: 5 },
     pages: [['Tobi', 'The hook holds. Now pull us both out. You fly, and do what the console asks. Both at once.'], ['Knock', 'I hold on. You hold on. We hold on.']],
     beats: [[0.3, 'Knock', 'Rope is good.'], [0.6, 'Tobi', 'The dark star is letting go!'], [0.8, 'Knock', 'You are very bad at going home. Thank you.']] },
-  lastboth: { duty: { every: 4, time: 6.5 }, name: 'The song of two', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 295, speed: 87, aim: 1.08, drift: 10, far: 3900, rings: 7, sway: 16, guards: 6 },
+  lastboth: { duty: { every: 4, time: 6.5 }, name: 'The song of two', to: 'The Sun', goal: 'sun', place: 'sun', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.03, 0.3, 0.3] }, fly: { n: 236, speed: 87, aim: 1.51, drift: 8, far: 4800, rings: 6, spare: 3, sway: 16, guards: 6 },
     pages: [['Tobi', 'Two ships, one song, in two voices. You fly, and do what the console asks. Both at once.'], ['Knock', 'I sing low. You sing high.']],
     beats: [[0.3, 'Knock', 'La, la, la. Is this good?'], [0.6, 'Tobi', 'It is terrible. It works!'], [0.8, 'Maya', 'There are two of you!']] },
-  both: { name: 'The narrow path', to: 'The path', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 290, speed: 88, aim: 1.05, drift: 10, far: 3900, rings: 8, sway: 16, guards: 6 },
+  both: { name: 'The narrow path', to: 'The path', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 232, speed: 88, aim: 1.47, drift: 8, far: 4700, rings: 7, spare: 3, sway: 16, guards: 6 },
     pages: [['Tobi', 'The old crew marked it with rings. It is narrow, and the stones know it too.']],
     beats: [[0.3, 'Knock', 'Rope is long. Rope is good.'], [0.55, 'You', 'Stay close.'], [0.78, 'Tobi', 'I can see the path!']] },
-  2: { name: 'Rings of ice', to: 'The door', goal: 'door', look: { ground: ['#4a3517', '#8a6a35', '#d9b877'], dial: '#b98f4c', rock: [0.1, 0.03, 0.6] }, fly: { n: 270, speed: 82, aim: 1.25, drift: 8, far: 3400, rings: 7, sway: 12, guards: 5 },
-    pages: [['', 'The next memory is Saturn. Its rings are ice and stone, and the way to the door goes right through them.'], ['Tobi', 'Take the stick, please. I marked the safe way with white rings. If you miss one, do not turn back. There is always another one ahead.']],
+  2: { name: 'Rings of ice', to: 'The door', goal: 'door', look: { ground: ['#4a3517', '#8a6a35', '#d9b877'], dial: '#b98f4c', rock: [0.1, 0.03, 0.6] }, fly: { n: 216, speed: 82, aim: 1.75, drift: 6, far: 4200, rings: 6, spare: 3, sway: 12, guards: 5 },
+    pages: [['', 'The next memory is Saturn. Its rings are ice and stone, and the way to the door goes right through them.'], ['Tobi', 'Take the stick, please. I marked the safe way with white rings. There are three more than we need. Miss a fourth, and we are lost.']],
     beats: [[0.3, 'Tobi', 'That one was as big as a house. I measured.'], [0.6, 'You', 'Is there a quieter road?'], [0.82, 'Tobi', 'There it is. A hole with nothing around it.']] },
-  3: { name: 'The broken moon', to: 'The sea world', goal: 'sea', from: 'door', fly: { n: 275, speed: 83, aim: 1.2, drift: 8, far: 3500, rings: 7, sway: 13, guards: 5 },
+  3: { name: 'The broken moon', to: 'The sea world', goal: 'sea', from: 'door', fly: { n: 220, speed: 83, aim: 1.68, drift: 6, far: 4300, rings: 6, spare: 3, sway: 13, guards: 5 },
     pages: [['', 'On this side of the door, something broke a moon into a million pieces. They are still flying.'], ['Tobi', 'The sea world is behind them. I would go around, but we have no fuel for around.']],
     beats: [[0.3, 'Tobi', 'Do not count them. I did. It does not help.'], [0.55, 'You', 'What breaks a moon?'], [0.75, 'Tobi', 'Something very heavy. Let us not meet it.']] },
-  4: { name: 'Coal belt', to: 'Lantern', goal: 'lantern', from: 'sea', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#7468ad', rock: [0.07, 0.1, 0.2] }, fly: { n: 280, speed: 84, aim: 1.17, drift: 9, far: 3600, rings: 7, sway: 14, guards: 5 },
+  4: { name: 'Coal belt', to: 'Lantern', goal: 'lantern', from: 'sea', look: { ground: ['#1d1a33', '#463f6b', '#9a8fd0'], dial: '#7468ad', rock: [0.07, 0.1, 0.2] }, fly: { n: 224, speed: 84, aim: 1.64, drift: 7, far: 4450, rings: 6, spare: 3, sway: 14, guards: 5 },
     pages: [['', 'Between the sea world and Lantern lies a belt of old stones. Nobody ever flew through it.'], ['Tobi', 'The map shows a way. The map is also very old.']],
     beats: [[0.3, 'You', 'Talk to me, Tobi.'], [0.5, 'Tobi', 'Fine. What do you call a stone that hits the ship? My fault.'], [0.78, 'Tobi', 'Do you see that light? That is Lantern.']] },
-  6: { name: 'Falling', to: 'The dark star', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 285, speed: 86, aim: 1.12, drift: 9, far: 3800, rings: 8, sway: 15, guards: 5 },
+  6: { name: 'Falling', to: 'The dark star', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 228, speed: 86, aim: 1.57, drift: 7, far: 4600, rings: 7, spare: 3, sway: 15, guards: 5 },
     pages: [['', 'Two ships leave Lantern, side by side. The closer you come, the faster the stones fly. Something pulls them.'], ['Knock', 'I fly behind. You make hole in stones. Good plan.']],
     beats: [[0.3, 'Knock', 'Big stone! Big stone! Ah. You saw.'], [0.55, 'You', 'Still there, Knock?'], [0.72, 'Knock', 'Always there.']] },
-  home: { name: 'Almost home', to: 'The Sun', goal: 'sun', from: 'hole', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.06, 0.16, 0.38] }, fly: { n: 290, speed: 88, aim: 1.05, drift: 10, far: 3900, rings: 8, sway: 16, guards: 6 },
+  home: { name: 'Almost home', to: 'The Sun', goal: 'sun', from: 'hole', look: { ground: ['#5f7686', '#a9bcc6', '#e4f1f6'], dial: '#a9c0cc', rock: [0.06, 0.16, 0.38] }, fly: { n: 232, speed: 88, aim: 1.47, drift: 8, far: 4700, rings: 7, spare: 3, sway: 16, guards: 6 },
     pages: [['Knock', 'Go. Small one waits for you. Go, go, go.'], ['', 'The ship falls home. Below you lies the Earth, white with snow. Only stones are left between you and the Sun.'], ['Tobi', 'The song is safe. Please keep it that way.']],
     beats: [[0.3, 'Tobi', 'It used to be blue down there.'], [0.55, 'You', 'I know. Keep flying.'], [0.75, 'Tobi', 'There is the Sun. It looks tired.']] },
-  friend: { name: 'Against the stream', to: 'Knock', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 290, speed: 88, aim: 1.05, drift: 10, far: 3900, rings: 8, sway: 16, guards: 6 },
+  friend: { name: 'Against the stream', to: 'Knock', goal: 'hole', after: true, look: { ground: ['#2a120c', '#5a2c1b', '#c9744a'], dial: '#a2573a', rock: [0.04, 0.24, 0.32] }, fly: { n: 232, speed: 88, aim: 1.47, drift: 8, far: 4700, rings: 7, spare: 3, sway: 16, guards: 6 },
     pages: [['Tobi', 'Everything here falls toward the dark star. Pieces of its ship are falling too. Stay out of their way.']],
     beats: [[0.3, 'You', 'Knock! Can you hear me?'], [0.55, 'Tobi', 'Three knocks. Very quiet. Straight ahead.'], [0.78, 'You', 'Hold on!']] },
 };
@@ -151,7 +151,8 @@ export function eased(t, tries) {
   if (t.kind === 'dark') return { ...f, air: f.air / k ** 1.5 };
   if (t.kind === 'launch') return { ...f, wide: f.wide / k ** 0.7, bend: f.bend * k, wind: f.wind * k };
   if (t.kind === 'tunnel') return { ...f, speed: f.speed * k ** 0.5, bend: f.bend * k, gap: f.gap / k ** 0.5, hole: f.hole / k ** 0.7, tight: f.tight * k };
-  return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * 0.94 ** tries, rings: Math.max(4, f.rings - tries) };
+  const rings = Math.max(4, f.rings - tries);   // shorter by one ring, with the same way between them
+  return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * (rings + f.spare + 1) / (f.rings + f.spare + 1), rings };
 }
 export const STEPS_FOR_TESTS = TRIPS;
 
