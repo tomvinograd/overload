@@ -130,7 +130,7 @@ export class Cockpit {
   // Where the ship is. Without a name: the usual sky.
   place(name) { if (this.where === name) return; this.where = name; this.spot3(); }
   spot3() {
-    const P = { earth: { skin: 'earth', x: 0.35, y: 0.42, s: 1.5 }, sea: { skin: 'sea', x: -0.1, y: 0.1, s: 2.1 }, door: { k: 3, s: 1.75 }, hole: { k: 2, s: 2.3 }, lantern: { k: 1, col: '#ffd27a', s: 1.25, x: 0.35 }, close: { k: 1, col: '#ffc35c', s: 3.6, x: 0.1, y: 0.55 }, sun: { k: 1, col: '#ff5a26', moss: 1, s: 2 }, dawn: { k: 1, col: '#ffcf66', s: 2.3 } }[this.where] || {};
+    const P = { earth: { skin: 'earth', x: 0.35, y: 0.42, s: 1.5 }, sea: { skin: 'sea', x: -0.1, y: 0.1, s: 2.1 }, door: { k: 3, s: 1.75 }, hole: { k: 2, s: 2.3 }, lantern: { k: 1, col: '#ffd27a', s: 1.25, x: 0.35 }, close: { k: 1, col: '#ffc35c', s: 3.6, x: 0.1, y: 0.55 }, sun: { k: 1, col: '#ff5a26', moss: 1, s: 2 }, dawn: { k: 1, col: '#ffcf66', s: 2.3 }, quiet: { k: 1, col: '#4fd8c4', moss: 1, s: 1.7 }, awake: { k: 1, col: '#7ff0dc', s: 1.9 } }[this.where] || {};
     const tall = this.tall, unit = tall ? 62 : 74, U = this.wonderMat.uniforms; this.wonder.visible = !!P.k; this.planet.visible = !P.k;
     this.planet.material.map = this.skins[P.skin || 'gas']; this.planet.position.copy(this.at(P.x ?? (tall ? 0.55 : 0.66), P.y ?? 0.72, 380)); this.planet.scale.setScalar(unit * (P.s || 1));
     if (P.k) { U.k.value = P.k; U.moss.value = P.moss || 0; if (P.col) U.col.value.set(P.col); this.wonder.position.copy(this.at(P.x ?? 0, P.y ?? 0.52, 380)); this.wonder.scale.setScalar(unit * P.s); }

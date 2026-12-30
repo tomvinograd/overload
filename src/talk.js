@@ -1,9 +1,10 @@
 // Talking with Knock: every word is a short row of colors (0 red, 1 blue, 2 green, 3 yellow). Rules only.
-export const WORDS = { hello: [0, 1, 0], friend: [2, 0, 2], sun: [3, 3, 0], dark: [1, 1, 2], danger: [0, 0, 1], together: [2, 3, 2, 1], help: [1, 3, 1], go: [3, 0, 2] };
+export const WORDS = { hello: [0, 1, 0], friend: [2, 0, 2], sun: [3, 3, 0], dark: [1, 1, 2], danger: [0, 0, 1], together: [2, 3, 2, 1], help: [1, 3, 1], go: [3, 0, 2], hungry: [2, 2, 3], home: [1, 0, 3], follow: [0, 3, 3, 1] };
 // learn: Knock shows a word and the pilot repeats it. ask: what does Knock say? say: the pilot says it from memory.
 export const TALKS = {
   1: [['learn', 'hello'], ['learn', 'friend'], ['ask', 'hello'], ['learn', 'sun'], ['learn', 'dark'], ['ask', 'sun'], ['ask', 'dark'], ['say', 'friend']],
   2: [['ask', 'friend'], ['learn', 'danger'], ['learn', 'together'], ['ask', 'dark'], ['ask', 'together'], ['say', 'sun'], ['say', 'together']],
+  4: [['ask', 'hello'], ['learn', 'hungry'], ['learn', 'home'], ['ask', 'hungry'], ['learn', 'follow'], ['ask', 'home'], ['say', 'hungry'], ['say', 'follow']],
   3: [['learn', 'help'], ['ask', 'danger'], ['ask', 'dark'], ['say', 'friend'], ['say', 'together'], ['say', 'hello']],
 };
 export class Talk {

@@ -151,6 +151,8 @@ export function eased(t, tries) {
   if (t.kind === 'dark') return { ...f, air: f.air / k ** 1.5 };
   if (t.kind === 'launch') return { ...f, wide: f.wide / k ** 0.7, bend: f.bend * k, wind: f.wind * k };
   if (t.kind === 'tunnel') return { ...f, speed: f.speed * k ** 0.5, bend: f.bend * k, gap: f.gap / k ** 0.5, hole: f.hole / k ** 0.7, tight: f.tight * k };
+  if (t.act) return { sling: { ...f, throws: f.throws + tries * 2, show: f.show + tries * 0.7, room: f.room + tries * 0.15 }, beam: { ...f, help: f.help / (1 + tries) }, rope: { ...f, gap: f.gap * k ** 0.4, pull: f.pull * k ** 0.5, far: f.far * 0.94 ** tries }, land: { ...f, every: f.every / k ** 0.5, soft: f.soft / k ** 0.7, fuel: f.fuel / k }, tail: { ...f, need: f.need - tries * 4, rocks: f.rocks / k }, song: { ...f, beat: f.beat / k ** 0.6, room: f.room / k ** 0.5, cost: f.cost * k } }[t.act];
+  if (t.kind === 'herd') return { ...f, speed: f.speed * k ** 0.5, reach: f.reach / k ** 0.7, spare: f.spare + tries };
   const rings = Math.max(4, f.rings - tries);   // shorter by one ring, with the same way between them
   return { ...f, n: Math.round(f.n * k), aim: f.aim / k ** 1.5, drift: f.drift * k, far: f.far * (rings + f.spare + 1) / (f.rings + f.spare + 1), rings };
 }
@@ -172,6 +174,6 @@ export function plot(at, y) {
   const third = !missing(y).length; if (!y.end) return [{ do: 'end', name: CHOICE.name, place: CHOICE.place, pages: [...CHOICE.before, ['', CHOICE.ask]], picks: Object.entries(ENDS).filter(([k]) => k !== 'both' || third).map(([k, e]) => [k === 'both' ? 'both' : k, e.pick, e.hint, { end: k }]) }];
   const e = ENDS[y.end], begin = y.end === 'home' ? [...fly('home'), tell(e.before, { last: 'Fly' })] : [tell(e.before), ...fly(y.end, 'hole')], quiet = y.end === 'friend' ? [tell([['', 'Its ship is dark. The radio is dead. One small light blinks in the window.']], { name: 'One small light', last: 'Listen' }), { do: 'talk', n: 3 }] : [];
   const more = y.ends?.includes('both') || y.end === 'both' ? [] : [['', third ? 'There is one more ending. You already have everything for it. Look closely at the last choice.' : `There is one more ending, for those who bring ${missing(y).join(', and ')}.`]];
-  return [...begin, ...quiet, tasks, ...fly('last' + y.end), tell([...e.after, ...more], { name: 'The end', head: 'The Long Night', place: e.bright, last: '' }), { do: 'stars' }];
+  return [...begin, ...quiet, tasks, ...fly('last' + y.end), tell([...e.after, ...more, ['', 'But this is not the last story. In part two, The Quiet Star, somebody else takes the stick.']], { name: 'The end', head: 'The Long Night', place: e.bright, last: '' }), { do: 'stars' }];
 }
-export const fill = (s, y) => (typeof s === 'function' ? s(y) : s).replace(/\{(\w+)\}/g, (_, k) => ({ y4: y.y4, y7: y.y7, age4: 13 + y.y4, age7: 13 + y.y4 + y.y7 })[k]);
+export const fill = (s, y) => (typeof s === 'function' ? s(y) : s).replace(/\{(\w+)\}/g, (_, k) => ({ y4: y.y4, y7: y.y7, age4: 13 + y.y4, age7: 13 + y.y4 + y.y7, y2: y.y2, age2: 16 + (y.old?.y4 ?? 12) + (y.old?.y7 ?? 30) + y.y2 })[k]);

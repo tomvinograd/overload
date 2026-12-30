@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/engine.test.mjs tests/flight.test.mjs tests/campaign.test.mjs"
+    "test": "node --test tests/engine.test.mjs tests/flight.test.mjs tests/campaign.test.mjs tests/second.test.mjs"
   },
   "devDependencies": {
     "@fontsource/karantina": "^5",

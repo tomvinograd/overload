@@ -44,7 +44,7 @@ export const sfx = {
   // A slow organ under the story; every page is the next chord.
   chord(i) { [[110, 220, 262, 330], [87, 175, 262, 349], [131, 196, 262, 392], [98, 196, 247, 392]][i % 4].forEach((f, n) => swell(f, 5, n ? 0.05 : 0.11)); },
   knock() { [0, 0.22, 0.44].forEach(at => { tone(170, 0.1, { to: 70, type: 'sine', vol: 0.5, at }); hiss(0.04, 900, { vol: 0.3, at }); }); },
-  say(who) { const f = { Tobi: [660, 550], Knock: [262, 392], Maya: [523, 587] }[who]; if (f) f.forEach((q, i) => tone(q, 0.09, { type: 'triangle', vol: 0.12, at: i * 0.09 })); },
+  say(who) { const f = { Tobi: [660, 550], Knock: [262, 392], Maya: [523, 587], Cap: [392, 440] }[who]; if (f) f.forEach((q, i) => tone(q, 0.09, { type: 'triangle', vol: 0.12, at: i * 0.09 })); },
   round() { tone(440, 0.12, { vol: 0.1 }); tone(880, 0.3, { vol: 0.1, at: 0.12 }); },
   splash(k = 1) { hiss(0.9, 2600, { to: 260, vol: 0.75 * k, q: 0.5 }); hiss(1.5, 500, { to: 90, vol: 0.6 * k, type: 'lowpass' }); },
   whoosh() { hiss(0.5, 2400, { to: 180, vol: 0.55, q: 0.8 }); },

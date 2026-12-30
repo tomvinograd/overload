@@ -1,8 +1,8 @@
 // What the asteroid flight looks like: space all around, the rocks, the rings, the cabin, and the instruments.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js';
-const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene };
+import { Sea, Wet } from './sea.js'; import { TunnelScene, LaunchScene, DarkScene } from './scenes.js'; import { HerdScene, KnockScene } from './scenes2.js';
+const SCENES = { tunnel: TunnelScene, launch: LaunchScene, dark: DarkScene, 'dark-knock': KnockScene, herd: HerdScene };
 import { FAR, MOST, RING, GATE, surface, axisOf, angleOf } from './flight.js';
 
 const PLAIN = { ground: ['#04201f', '#1f5114', '#4dbfa6'], dial: '#3f9a68' }, GOALS = { door: { k: 3 }, hole: { k: 2, s: 1.35 }, lantern: { k: 1, col: '#ffd27a' }, sun: { k: 1, col: '#ff5a26', moss: 1 }, sea: { skin: 'sea' } }, CREAM = '#fff3d6';
@@ -75,7 +75,7 @@ export class Sky {
     this.shake = 0; this.kick = 0; this.time = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.C = new THREE.Color(); this.axis = new THREE.Vector3();
   }
   // The special parts of the campaign have pictures of their own (scenes.js), made when they are first needed.
-  own(e) { return e.scene ? this.places[e.scene] ||= new SCENES[e.scene](this.scene, this) : null; }
+  own(e) { return e.scene ? this.places[e.place || e.scene] ||= new SCENES[e.place || e.scene](this.scene, this) : null; }
   // trip: a flight of the campaign (see TRIPS in story.js); without one, the usual sky.
   dress(trip) {
     const l = this.look = trip?.look || PLAIN, U = this.ground.uniforms, P = this.to = trip ? GOALS[trip.goal] : null; ['low', 'high', 'rim'].forEach((n, i) => U[n].value.set(l.ground[i])); for (const o of this.others) o.visible = !trip; this.lit?.color.set(trip ? CREAM : BLUE);
