@@ -27,3 +27,6 @@ test('what was saved when part two had six chapters goes on in the longer one, o
   const all = grow({ at: 5, ends: ['song'], jar: true, stars: { 0: 3, 3: 2, 4: 1, song: 2 }, on: null }); assert.deepEqual(all, { v: 2, at: 9, ends: ['song'], jar: true, stars: { 0: 3, 3: 2, 8: 1, song: 2 }, on: first }); assert.deepEqual(grow(all), all);
   assert.deepEqual(grow({ at: 5, stars: {}, end: 'table', on: on(5) }).on, on(9)); assert.deepEqual(grow({ at: 4, stars: {}, on: on(4) }), { v: 2, at: 4, stars: {}, on: first }); assert.deepEqual(grow({ at: 2, stars: { 1: 3 }, on: on(2) }), { v: 2, at: 2, stars: { 1: 3 }, on: on(2) }); assert.equal(grow({ at: 5, stars: {}, on: on(1) }).on.at, 1);
 });
+test('part two, the hall: touching the door counts, from the front and from both sides, and only with the spark', () => {
+  for (const [x, z] of [[0, -3], [0, 8], [-7, 8], [7, 8], [-12, 7], [12, 7], [-8, 0], [8, 0]]) for (const got of [true, false]) { const e = new ACTS.sneak(TRIPS.sneak.fly); Object.assign(e, { x, z, got }); e.tick(1 / 60); assert.equal(e.arrived, got, [x, z, got].join()); }
+  const e = new ACTS.sneak(TRIPS.sneak.fly); Object.assign(e, { x: 40, z: 5, got: true }); e.tick(1 / 60); assert(!e.arrived, 'far from the door'); });

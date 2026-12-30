@@ -101,13 +101,15 @@ export class Crane extends Ride {
 }
 
 // ---- 4. The oldest one: a hall of pillars, and an eye that looks for whoever is there. Its light does not go through a pillar. ----
-export const HALL = 52, LOOKS = -196, SPARK = LOOKS + 22, STEP = 9.5, RUN = 19, MOSSY = 14, SHADE = 24;
+export const HALL = 52, LOOKS = -196, SPARK = LOOKS + 22, STEP = 9.5, RUN = 19, MOSSY = 14, DOOR = 10, SHADE = 24;
 export class Sneak extends Ride {
   // set: wide (half of the light, where the pilot is), quick (how fast it moves), sharp (seconds in the light until it sees), keen (how often it looks near the pilot), ears (how much running it hears)
   constructor(set, ...a) { super('sneak', set, ...a); Object.assign(this, { y: 5, tank: 1, seen: 0, noise: 0, g: 40, goalX: -40, hold: 0, got: false, bob: 0, posts: [], heard: 0, safe: 2, stay: 0, stood: { x: 0, z: 0 } }); const R = this.rnd; for (let z = -20, i = 0; z > SPARK + 14; z -= 17, i++) { const n = 3, o = (R() - 0.5) * 16; for (let j = 0; j < n; j++) this.posts.push({ x: clamp((j - 1) * 33 + o + (i % 2 ? 15 : 0) + (R() - 0.5) * 9, -HALL + 5, HALL - 5), z: z + (R() - 0.5) * 6, r: 3.3 + R() * 1.1, look: R() }); } this.safeAt = { x: 0, z: 0 }; }
   // Is there a pillar between the eye and a place? The eye is high up, so a shadow is only so long.
   hidden(x = this.x, z = this.z) { const dx = x, dz = z - LOOKS, l = dx * dx + dz * dz; for (const p of this.posts) { const k = (p.x * dx + (p.z - LOOKS) * dz) / l; if (k <= 0 || k >= 1 || (1 - k) * Math.sqrt(l) > SHADE) continue; if (Math.hypot(p.x - dx * k, p.z - LOOKS - dz * k) < p.r - 0.5) return true; } return false; }
-  get end() { return this.got ? { x: 0, z: 0 } : { x: 0, z: SPARK }; }
+  // Where to go, and how near is enough: the whole door counts, from every side.
+  get end() { return this.got ? { x: 0, z: DOOR, near: 14 } : { x: 0, z: SPARK, near: 8 }; }
+  get way() { const q = this.end; return Math.max(0, Math.hypot(this.x - q.x, this.z - q.z) - q.near); }
   // The direction of the light, and half of its width, as angles from the eye.
   get gaze() { const d = Math.max(16, this.z - LOOKS); return { a: Math.atan2(this.g, d), w: Math.atan2(this.set.wide, d) }; }
   get lit() { const { a, w } = this.gaze; return Math.abs(Math.atan2(this.x, Math.max(1, this.z - LOOKS)) - a) < w; }
@@ -119,12 +121,12 @@ export class Sneak extends Ride {
     // It hears running, and then looks there. Otherwise it looks here and there.
     this.noise = clamp(this.noise + (run ? dt * this.set.ears : -dt * 0.7), 0, 1); if (this.noise >= 1 && !this.heard) { this.heard = 1.8; this.noise = 0; this.event('heard'); } const fast = this.set.quick * (this.got ? 1.3 : 1) * (this.heard ? 2.2 : 1); if (this.heard) { this.heard = Math.max(0, this.heard - dt); this.goalX = this.x; }
     const d = this.goalX - this.g; if (Math.abs(d) < 1.5) { if ((this.hold -= dt) <= 0) { this.goalX = this.rnd() < this.set.keen ? clamp(this.x + (this.rnd() - 0.5) * 20, -HALL, HALL) : (this.rnd() - 0.5) * 2 * HALL; this.hold = 0.2 + this.rnd() * 0.7; } } else this.g += Math.sign(d) * Math.min(Math.abs(d), fast * dt);
-    const cover = this.cover = this.hidden(), bad = this.lit && !cover && !this.safe && Math.hypot(this.x - this.end.x, this.z - this.end.z) > 5; this.seen = clamp(this.seen + (bad ? dt / this.set.sharp : -dt * 0.8), 0, 1); if (bad && !this.wasBad) this.event('light'); this.wasBad = bad; if (cover && this.seen < 0.2) this.safeAt = { x: this.x, z: this.z };
+    const cover = this.cover = this.hidden(), bad = this.lit && !cover && !this.safe; this.seen = clamp(this.seen + (bad ? dt / this.set.sharp : -dt * 0.8), 0, 1); if (bad && !this.wasBad) this.event('light'); this.wasBad = bad; if (cover && this.seen < 0.2) this.safeAt = { x: this.x, z: this.z };
     // Whoever stays in one place gets overgrown.
     if (Math.hypot(this.x - this.stood.x, this.z - this.stood.z) > 8) { this.stood = { x: this.x, z: this.z }; this.stay = 0; } else this.stay += dt; const grown = this.stay > MOSSY;
     if (this.seen >= 1 || grown) { this.seen = this.stay = 0; this.safe = 0; this.lose(grown ? 'The moss got you' : 'It saw you'); if (this.over) return; Object.assign(this, this.safeAt); this.safe = 2.5; this.g = this.x > 0 ? -HALL : HALL; this.goalX = this.g; this.hold = 0.5; return; }
-    if (Math.hypot(this.x - this.end.x, this.z - this.end.z) < 6) { if (this.got) return this.win(); this.got = true; this.safe = 2; this.g = this.goalX = this.x > 0 ? -HALL : HALL; this.event('spark'); }
+    if (!this.way) { if (this.got) return this.win(); this.got = true; this.safeAt = { x: this.x, z: this.z }; this.safe = 2; this.g = this.goalX = this.x > 0 ? -HALL : HALL; this.event('spark'); }
   }
   done() { const far = -SPARK, k = clamp(this.got ? 1 - -this.z / far : -this.z / far, 0, 1); return (this.got ? 0.5 : 0) + k * 0.5; }
-  hud() { return [String(Math.ceil(Math.hypot(this.x - this.end.x, this.z - this.end.z))), this.got ? 'to the door' : 'to the spark']; }
+  hud() { return [String(Math.ceil(this.way)), this.got ? 'to the door' : 'to the spark']; }
 }
