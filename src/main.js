@@ -685,6 +685,12 @@ $('share').onclick = async () => {
   const web = location.protocol === 'https:', url = location.origin + location.pathname + location.search + '#' + room.code, text = `Fly against me in Overload. Room ${room.code}`;
   try { if (web && navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Overload', text, url }); else { await navigator.clipboard.writeText(web ? url : room.code); $('share').textContent = 'Copied'; setTimeout(() => $('share').textContent = 'Invite a friend', 1500); } } catch { /* closed by the player */ }
 };
+// The menu's own button shares the game itself, never a room. Phones open their share list; a computer copies the link.
+$('tell').onclick = async () => {
+  const url = 'https://tomvinograd.github.io/overload/', say = t => { $('tell').textContent = t; setTimeout(() => $('tell').textContent = 'Share the game', 2000); };
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: 'Overload', text: 'Try Overload, a spaceship game. It runs in the browser.', url }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { $('installhelp').textContent = 'Send this link: ' + url; }
+};
 $('start').onclick = () => { full(); start(); };
 $('again').onclick = () => { full(); room ? start() : solo(level); };
 $('leave').onclick = $('home').onclick = leave;
